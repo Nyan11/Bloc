@@ -16,8 +16,7 @@ Class {
 BlElementEventDispatcher >> addEventHandler: aHandler [
 	"It is not very common to have event handlers so we initialize registry lazily"
 
-	handlers ifNil: [
-		handlers := self defaultHandlerRegistry ].
+	handlers ifNil: [ handlers := self newHandlerRegistry ].
 	handlers add: aHandler.
 
 	aHandler enableEventsIn: self.
@@ -72,11 +71,10 @@ BlElementEventDispatcher >> disableExtentChanged [
 
 { #category : #'api - general events' }
 BlElementEventDispatcher >> disableGeneralEventType: anEventClass [
-	activatedGeneralEvents
-		ifNil: [ ^ self ].
+
+	activatedGeneralEvents ifNil: [ ^ self ].
 	activatedGeneralEvents remove: anEventClass ifAbsent: [  ].
-	activatedGeneralEvents
-		ifEmpty: [ activatedGeneralEvents := nil ]
+	activatedGeneralEvents ifEmpty: [ activatedGeneralEvents := nil ]
 ]
 
 { #category : #'api - element events' }
@@ -87,11 +85,6 @@ BlElementEventDispatcher >> disableLayoutChanged [
 { #category : #'api - element events' }
 BlElementEventDispatcher >> disableLayoutComputed [
 	activatedElementEvents clearLayoutComputed
-]
-
-{ #category : #'api - element events' }
-BlElementEventDispatcher >> disableMousePickedOutside [
-	activatedElementEvents clearMousePickedOutside
 ]
 
 { #category : #'api - element events' }
@@ -137,6 +130,11 @@ BlElementEventDispatcher >> disableTransformationChanged [
 { #category : #'api - element events' }
 BlElementEventDispatcher >> disableTransformationInSpaceChanged [
 	activatedElementEvents clearTransformationInSpaceChanged
+]
+
+{ #category : #'api - element events' }
+BlElementEventDispatcher >> disableVisibilityChanged [
+	activatedElementEvents clearVisibilityChanged
 ]
 
 { #category : #'api - event managing' }
@@ -213,21 +211,27 @@ BlElementEventDispatcher >> dispatchScrolled: aDelta [
 
 { #category : #'api - event managing' }
 BlElementEventDispatcher >> dispatchSelectionAcquired: theBounds [
-	<return: #Boolean>
 
 	^ activatedElementEvents hasSelectionAcquired
+		ifFalse: [ false ]
 		ifTrue: [
 			| anEvent |
 			anEvent := (BlElementSelectionAcquiredEvent from: self) bounds: theBounds.
 			self dispatchEvent: anEvent.
 			anEvent isConsumed ]
-		ifFalse: [ false ]
+
 ]
 
 { #category : #'api - event managing' }
 BlElementEventDispatcher >> dispatchSelectionLost [
 	activatedElementEvents hasSelectionLost
 		ifTrue: [ self dispatchEvent: (BlElementSelectionLostEvent from: self) ]
+]
+
+{ #category : #'api - event managing' }
+BlElementEventDispatcher >> dispatchToBeRemovedFromParent [
+
+	self dispatchEvent: BlElementToBeRemovedFromParentEvent new
 ]
 
 { #category : #'api - event managing' }
@@ -240,6 +244,12 @@ BlElementEventDispatcher >> dispatchTransformationChanged [
 BlElementEventDispatcher >> dispatchTransformationInSpaceChanged [
 	activatedElementEvents hasTransformationInSpaceChanged
 		ifTrue: [ self dispatchEvent: (BlElementTransformationInSpaceChangedEvent from: self owner) ]
+]
+
+{ #category : #'api - event managing' }
+BlElementEventDispatcher >> dispatchVisibilityChanged [
+	activatedElementEvents hasVisibilityChanged
+		ifTrue: [ self dispatchEvent: (BlElementVisibilityChangedEvent from: self owner) ]
 ]
 
 { #category : #'api - element events' }
@@ -279,8 +289,9 @@ BlElementEventDispatcher >> enableExtentChanged [
 
 { #category : #'api - general events' }
 BlElementEventDispatcher >> enableGeneralEventType: anEventClass [
-	activatedGeneralEvents
-		ifNil: [ activatedGeneralEvents := self newActivatedGeneralEvents ].
+
+	activatedGeneralEvents ifNil: [
+		activatedGeneralEvents := self newActivatedGeneralEvents ].
 	activatedGeneralEvents add: anEventClass
 ]
 
@@ -292,11 +303,6 @@ BlElementEventDispatcher >> enableLayoutChanged [
 { #category : #'api - element events' }
 BlElementEventDispatcher >> enableLayoutComputed [
 	activatedElementEvents addLayoutComputed
-]
-
-{ #category : #'api - element events' }
-BlElementEventDispatcher >> enableMousePickedOutside [
-	activatedElementEvents addMousePickedOutside
 ]
 
 { #category : #'api - element events' }
@@ -344,8 +350,14 @@ BlElementEventDispatcher >> enableTransformationInSpaceChanged [
 	activatedElementEvents addTransformationInSpaceChanged
 ]
 
+{ #category : #'api - element events' }
+BlElementEventDispatcher >> enableVisibilityChanged [
+	activatedElementEvents addVisibilityChanged
+]
+
 { #category : #initialization }
 BlElementEventDispatcher >> initialize [
+
 	super initialize.
 
 	activatedElementEvents := BlElementEventDispatcherActivatedEvents new.
@@ -413,11 +425,6 @@ BlElementEventDispatcher >> wantsLayoutComputed [
 ]
 
 { #category : #'api - element events' }
-BlElementEventDispatcher >> wantsMousePickedOutside [
-	^ activatedElementEvents hasMousePickedOutside
-]
-
-{ #category : #'api - element events' }
 BlElementEventDispatcher >> wantsPositionChanged [
 	^ activatedElementEvents hasPositionChanged
 ]
@@ -460,4 +467,9 @@ BlElementEventDispatcher >> wantsTransformationChanged [
 { #category : #'api - element events' }
 BlElementEventDispatcher >> wantsTransformationInSpaceChanged [
 	^ activatedElementEvents hasTransformationInSpaceChanged
+]
+
+{ #category : #'api - element events' }
+BlElementEventDispatcher >> wantsVisibilityChanged [
+	^ activatedElementEvents hasVisibilityChanged
 ]

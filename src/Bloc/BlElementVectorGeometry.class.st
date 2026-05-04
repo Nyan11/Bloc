@@ -8,14 +8,23 @@ Class {
 		'extent',
 		'pathCache'
 	],
+	#classVars : [
+		'DefaultExtent'
+	],
 	#category : #'Bloc-Basic-Geometry'
 }
+
+{ #category : #'class initialization' }
+BlElementVectorGeometry class >> initialize [
+
+	DefaultExtent := 150@100
+]
 
 { #category : #converting }
 BlElementVectorGeometry >> asElement [
 
 	^ super asElement
-		size: self extent;
+		extent: self extent;
 		yourself
 ]
 
@@ -57,22 +66,22 @@ BlElementVectorGeometry >> geometryBounds: aBlBounds [
 BlElementVectorGeometry >> geometryBounds: aBounds of: aBlElement [
 	"Load my geometry bounds for a given element in a mutable rectangle.
 	@see #geometryBounds for more info"
-	<return: #BlBounds>
 	
 	^ self geometryBounds: aBounds
 ]
 
 { #category : #initialization }
 BlElementVectorGeometry >> initialize [
+
 	super initialize.
-	
-	extent := 150@100.
+
+	extent := DefaultExtent.
 	pathCache := BlPathCache on: self
 ]
 
 { #category : #geometry }
 BlElementVectorGeometry >> matchElement: anElement [
-	"Adapt me to match the size of a given element"
+	"Adapt me to match the extent of a given element"
 
 	self matchExtent: anElement extent
 ]
@@ -86,17 +95,20 @@ BlElementVectorGeometry >> matchExtent: aPoint [
 
 { #category : #copying }
 BlElementVectorGeometry >> postCopy [
+
 	pathCache := BlPathCache on: self.
 	self releaseCache
 ]
 
 { #category : #'api - cache' }
 BlElementVectorGeometry >> releaseCache [
+
 	pathCache releaseCache
 ]
 
 { #category : #'api - cache' }
 BlElementVectorGeometry >> releaseStrokedBoundsCache [
+
 	pathCache releaseStrokedBoundsCache
 ]
 

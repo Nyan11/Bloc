@@ -7,13 +7,17 @@ A Host can be compared to a driver that communicates with the native multimedia 
 Class {
 	#name : #BlHost,
 	#superclass : #Object,
-	#traits : 'TBlDebug',
-	#classTraits : 'TBlDebug classTrait',
 	#classVars : [
 		'PreferableHostClass'
 	],
 	#category : #'Bloc-Universe - Host'
 }
+
+{ #category : #testing }
+BlHost class >> hasUniverse [
+
+	^ BlParallelUniverse existsForHost: self
+]
 
 { #category : #'api - lifecycle' }
 BlHost class >> isRunning [
@@ -120,20 +124,6 @@ BlHost class >> universe [
 	^ BlParallelUniverse forHost: self
 ]
 
-{ #category : #'host - api' }
-BlHost >> createHostSpaceFor: aSpace [
-
-	self subclassResponsibility
-]
-
-{ #category : #'host - api' }
-BlHost >> destroyHostSpaceFor: aSpace [
-	"Destroys host space window of a given space.
-	Note: in most cases under 'destroy host space' we mean 'close host window' and unregister it"
-	
-	self subclassResponsibility
-]
-
 { #category : #'api - lifecycle' }
 BlHost >> isRunning [
 	"Return true if host is initialized and running"
@@ -141,15 +131,17 @@ BlHost >> isRunning [
 	^ self class isRunning
 ]
 
-{ #category : #'host - testing' }
-BlHost >> isStillAvailable [
-	"Let's assume that a space is opened with me as a host.
-	I return true if I am still available host for the current system.
-	For example if a space is opened in a native window with a headless VM
-	and then reopened with a headfull VM all those spaces should be re-opened
-	with a different host, for example morphic"
+{ #category : #'host space - accessing' }
+BlHost >> newHostRenderer [
 
-	^ true
+	^ BlHostRenderer preferableClass new
+]
+
+{ #category : #'host - api' }
+BlHost >> newHostSpaceFor: aSpace [
+	"Answer a new host space"
+
+	^ self subclassResponsibility
 ]
 
 { #category : #'paragraph - measuring' }
@@ -157,6 +149,12 @@ BlHost >> offscreenMeasureTextParagraph: aBlTextParagraph [
 	"Update the received paragraph with its measurement."
 
 	BlHostRenderer preferableClass offscreenMeasureTextParagraph: aBlTextParagraph
+]
+
+{ #category : #'host - testing' }
+BlHost >> runOneCycle [
+	
+	"The host can do something while waiting for the pulse to happen. Useful for Morphic when the test run in the UI thread"
 ]
 
 { #category : #'api - lifecycle' }
@@ -169,20 +167,6 @@ BlHost >> start [
 BlHost >> stop [
 
 	self class stop
-]
-
-{ #category : #'host - testing' }
-BlHost >> supportsBufferSurface [
-	"Return true if this host can work with buffer surface, false otherwise"
-	
-	^ false
-]
-
-{ #category : #'host - testing' }
-BlHost >> supportsFormSurface [
-	"Return true if this host can work with form surface, false otherwise"
-	
-	^ false
 ]
 
 { #category : #enumerating }

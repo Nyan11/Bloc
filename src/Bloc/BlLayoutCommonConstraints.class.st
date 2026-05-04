@@ -110,6 +110,18 @@ BlLayoutCommonConstraints >> doNotAccountTransformation [
 	accountTransformation := false
 ]
 
+{ #category : #testing }
+BlLayoutCommonConstraints >> hasConstraintsForLayout: aLayoutClass [
+	"Return true if a layout constrait object specific for a given 
+	layout defined by its class has been created and stored "
+
+	"In most cases there is only one layout-specific constraint that is accessed extremely often.
+	We can optimize lookup for this particular case by storing a type of previously accessed constraint"
+
+	previouslyAccessedConstraintsType == aLayoutClass ifTrue: [ ^ true ].
+	^ constraints notNil and: [ constraints includesKey: aLayoutClass ]
+]
+
 { #category : #'api - constraints' }
 BlLayoutCommonConstraints >> ignoreByLayout [
 	"Makes an element with this constraits be ignored by layout.
@@ -130,11 +142,6 @@ BlLayoutCommonConstraints >> ignoredByLayout [
 	<return: #Boolean>
 
 	^ ignoredByLayout
-]
-
-{ #category : #'api - layouts' }
-BlLayoutCommonConstraints >> infinite [
-	^ self at: BlInfiniteLayout
 ]
 
 { #category : #initialization }
@@ -174,6 +181,13 @@ BlLayoutCommonConstraints >> margin: aBlMargin [
 ]
 
 { #category : #'api - constraints' }
+BlLayoutCommonConstraints >> maxExtent: aPoint [
+		
+	self maxWidth: aPoint x asFloat.
+	self maxHeight: aPoint y asFloat
+]
+
+{ #category : #'api - constraints' }
 BlLayoutCommonConstraints >> maxHeight [
 	"Return a maximal height an element can have,
 	maxHeight can not be nil,
@@ -189,6 +203,18 @@ BlLayoutCommonConstraints >> maxHeight: aNumber [
 	aNumber must be non-negative (#isBlocPositive)"
 	
 	maxHeight := aNumber asFloat
+]
+
+{ #category : #'api - constraints' }
+BlLayoutCommonConstraints >> maxSize: aPoint [
+		
+	self
+		deprecated: 'Use #maxExtent: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver maxSize: `@arg' ->
+			'`@receiver maxExtent: `@arg'.
+
+	self maxExtent: aPoint
 ]
 
 { #category : #'api - constraints' }
@@ -210,6 +236,13 @@ BlLayoutCommonConstraints >> maxWidth: aNumber [
 ]
 
 { #category : #'api - constraints' }
+BlLayoutCommonConstraints >> minExtent: aPoint [
+		
+	self minWidth: aPoint x asFloat.
+	self minHeight: aPoint y asFloat
+]
+
+{ #category : #'api - constraints' }
 BlLayoutCommonConstraints >> minHeight [
 	"Return a minimal height an element can have,
 	minHeight can not be nil or infinity"
@@ -225,6 +258,18 @@ BlLayoutCommonConstraints >> minHeight: aNumber [
 	aNumber must be non-negative (#isBlocPositive)"
 	
 	minHeight := aNumber asFloat
+]
+
+{ #category : #'api - constraints' }
+BlLayoutCommonConstraints >> minSize: aPoint [
+		
+	self
+		deprecated: 'Use #minExtent: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver minSize: `@arg' ->
+			'`@receiver minExtent: `@arg'.
+
+	self minExtent: aPoint
 ]
 
 { #category : #'api - constraints' }
@@ -279,9 +324,9 @@ BlLayoutCommonConstraints >> position: aPoint [
 ]
 
 { #category : #'api - layouts' }
-BlLayoutCommonConstraints >> proportional [
+BlLayoutCommonConstraints >> requestedExtentIn: anElement [
 
-	^ self at: BlProportionalLayout
+	^ (self requestedWidthIn: anElement) @ (self requestedHeightIn: anElement)
 ]
 
 { #category : #'api - layouts' }
@@ -293,7 +338,13 @@ BlLayoutCommonConstraints >> requestedHeightIn: anElement [
 { #category : #'api - layouts' }
 BlLayoutCommonConstraints >> requestedSizeIn: anElement [
 
-	^ (self requestedWidthIn: anElement) @ (self requestedHeightIn: anElement)
+	self
+		deprecated: 'Use #requestedExtentIn: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver requestedSizeIn: `@arg' ->
+			'`@receiver requestedExtentIn: `@arg'.
+
+	^ self requestedExtentIn: anElement
 ]
 
 { #category : #'api - layouts' }

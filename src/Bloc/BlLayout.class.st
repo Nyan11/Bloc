@@ -91,13 +91,6 @@ BlLayout class >> constraints [
 	^ self subclassResponsibility
 ]
 
-{ #category : #comparing }
-BlLayout >> = anObject [
-
-	self == anObject ifTrue: [ ^ true ].
-	^ self class = anObject class
-]
-
 { #category : #'private - alignment' }
 BlLayout >> align: anElement bounds: elementBounds in: theParentBounds with: aBlElementAlignment [
 	"I don't additionally take element margin or parent padding"
@@ -195,29 +188,33 @@ BlLayout >> layout: anElement in: aRectangle context: aBlElementBoundsUpdateCont
 BlLayout >> layoutIgnored: anElement context: aBlElementBoundsUpdateContext [
 	"Layout children ignored by layout so that their measured bounds
 	become actual bounds in parent"
-	| parentBounds |
 
+	| parentBounds |
 	"when layering ignored childed we don't take parent padding into account"
-	parentBounds := (0@0 extent: anElement extent).
+	parentBounds := 0 @ 0 extent: anElement extent.
 	"reuse the same instance for children bounds"
-	
+
 	anElement children
 		select: [ :aChild | aChild constraints ignoredByLayout ]
 		thenDo: [ :aChild |
-			| childBounds allowedBounds |
-			"ask child for its measured bounds"
-			childBounds := aChild measuredBounds bounds copy.
-			allowedBounds := aChild margin inset: parentBounds copy.
-
-			"frame layout supports alignment, so we need to translate child's bounds accordingly to alignment"
-			childBounds := self
-				align: childBounds
-				in: allowedBounds
-				with: aChild constraints ignored alignment.
+				| childBounds allowedBounds |
+				"ask child for its measured bounds"
+				"childBounds := aChild measuredBounds bounds copy."
 				
-			aChild measuredBounds position: childBounds origin.
-			"and finally set new bounds"
-			aChild applyLayoutIn: childBounds context: aBlElementBoundsUpdateContext ]
+				allowedBounds := aChild margin inset: parentBounds copy.
+				childBounds := aChild constraints anchors
+					               positionInParent: anElement
+					               forChild: aChild.
+				"frame layout supports alignment, so we need to translate child's bounds accordingly to alignment"
+				childBounds := self
+					               align: childBounds
+					               in: allowedBounds
+					               with: aChild constraints ignored alignment.
+
+				"and finally set new bounds"
+				aChild
+					applyLayoutIn: childBounds
+					context: aBlElementBoundsUpdateContext ]
 ]
 
 { #category : #protected }
@@ -232,7 +229,7 @@ BlLayout >> measure: anElement with: anExtentSpec [
 	"Default simple and naive implementation that does not support #fitContent resizing
 	strategy of the anElement that uses a layout with this version of measurement"
 
-	anElement measuredExtent: (anExtentSpec sizeFor: 0.0@0.0).
+	anElement measuredExtent: (anExtentSpec extentForWidth: 0.0 height: 0.0).
 	self measuredChildren: anElement do: [ :aChild |
 		self
 			measureChild: aChild
@@ -242,8 +239,7 @@ BlLayout >> measure: anElement with: anExtentSpec [
 { #category : #'private - measurement' }
 BlLayout >> measureChild: aChildElement parentSpec: anExtentSpec [
 	"Measure a given child element allowing it to take as much space within parent
-	as it want *does not* taking child's margin and parent's padding into account.
-	Note: You are only allowed to use me in a context of BlLayout and not from outside"
+	without taking into account child's margin and parent's padding."
 
 	self
 		measureChild: aChildElement
@@ -255,18 +251,18 @@ BlLayout >> measureChild: aChildElement parentSpec: anExtentSpec [
 { #category : #protected }
 BlLayout >> measureChild: anElement parentSpec: parentSpec widthUsed: widthUsed heightUsed: heightUsed [
 	"Measure anElement based on provided parent's extent measurement specification and used width and height.
-	used width and height can contain margin and/or padding.
-	@see BlElement>>#measurementSpecFor:usedSize:resizing: for more info"
+	Used width and height can contain margin and/or padding."
 
-	anElement measure: (BlExtentMeasurementSpec new
-		widthSpec: (self
-			measurementSpecFor: parentSpec widthSpec
-			usedSize: widthUsed
-			resizer: anElement constraints horizontal resizer);
-		heightSpec: (self
-			measurementSpecFor: parentSpec heightSpec
-			usedSize: heightUsed
-			resizer: anElement constraints vertical resizer))
+	anElement measure:
+		(BlExtentMeasurementSpec
+			widthSpec: (self
+				measurementSpecFor: parentSpec widthSpec
+				usedSize: widthUsed
+				resizer: anElement constraints horizontal resizer)
+			heightSpec: (self
+				measurementSpecFor: parentSpec heightSpec
+				usedSize: heightUsed
+				resizer: anElement constraints vertical resizer))
 ]
 
 { #category : #protected }
@@ -284,17 +280,18 @@ BlLayout >> measureChildWithMargins: anElement parentSpec: parentSpec [
 { #category : #protected }
 BlLayout >> measureChildWithMargins: anElement parentSpec: parentSpec widthUsed: widthUsed heightUsed: heightUsed [
 	"Measure anElement based on provided parent's extent measurement specification and used width and height
-	taking element's margin and parent's padding into account"
+	taking into account element's margin and parent's padding."
 	
 	self
 		measureChild: anElement
 		parentSpec: parentSpec
-		widthUsed: anElement parent insets width + anElement outsets width + widthUsed
-		heightUsed: anElement parent insets height + anElement outsets height + heightUsed
+		widthUsed: anElement parent padding width + anElement margin width + widthUsed
+		heightUsed: anElement parent padding height + anElement margin height + heightUsed
 ]
 
 { #category : #'private - measurement' }
 BlLayout >> measureChildren: aCollectionOfChildren [
+
 	aCollectionOfChildren do: [ :aChild |
 		self
 			measureChild: aChild
@@ -308,20 +305,40 @@ BlLayout >> measureIgnored: anElement with: anExtentSpec [
 	anElement children
 		select: [ :aChild | aChild constraints ignoredByLayout ]
 		thenDo: [ :aChild |
-			| aWidthSpec aHeightSpec |
-			
-			aWidthSpec := anExtentSpec widthSpec.
-			aHeightSpec := anExtentSpec heightSpec.
+				| aWidthSpec aHeightSpec boundsWithAnchors boundsWithoutAnchors |
+				aWidthSpec := anExtentSpec widthSpec.
+				aHeightSpec := anExtentSpec heightSpec.
+				boundsWithoutAnchors := aChild measuredBounds asRectangle.
 
-			aChild constraints horizontal resizer isMatchParent
-				ifTrue: [ aWidthSpec := BlMeasurementSpec exact: (anElement measuredBounds width * aChild constraints ignored horizontal weight) ].
-			
-			aChild constraints vertical resizer isMatchParent
-				ifTrue: [ aHeightSpec := BlMeasurementSpec exact: (anElement measuredBounds height * aChild constraints ignored vertical weight) ].
-			
-			self
-				measureChild: aChild
-				parentSpec: aWidthSpec @ aHeightSpec ]
+				" If some anchors are declared, apply them else just return measuredBounds asRectangle "
+				boundsWithAnchors := aChild constraints anchors
+					                     measureInParent: anElement
+					                     forChild: aChild.
+				
+				aChild constraints horizontal resizer isMatchParent
+					ifTrue: [
+							aWidthSpec := BlMeasurementSpec exact:
+								              anElement measuredBounds width
+								              * aChild constraints ignored horizontal weight ]
+					ifFalse: [ " adapt the width spec if needed "
+							boundsWithAnchors width ~= boundsWithoutAnchors width ifTrue: [
+									aWidthSpec := BlMeasurementSpec exact:
+										              boundsWithAnchors width.
+									aChild constraints horizontal exact: boundsWithAnchors width ] ].
+
+				aChild constraints vertical resizer isMatchParent
+					ifTrue: [
+							aHeightSpec := BlMeasurementSpec exact:
+								               anElement measuredBounds height
+								               * aChild constraints ignored vertical weight ]
+					ifFalse: [ " adapt the height spec if needed "
+							boundsWithAnchors height ~= boundsWithoutAnchors height
+								ifTrue: [
+										aHeightSpec := BlMeasurementSpec exact:
+											               boundsWithAnchors height.
+										aChild constraints vertical exact: boundsWithAnchors height ] ].
+
+				self measureChild: aChild parentSpec: aWidthSpec @ aHeightSpec ]
 ]
 
 { #category : #enumeration }
@@ -337,15 +354,15 @@ BlLayout >> measuredChildren: anElement do: aBlock [
 
 { #category : #protected }
 BlLayout >> measurementSpecFor: parentSpec usedSize: usedSize resizer: childResizer [
-	"I determine what measurement specification my child should have
-	based on parent's measurement spec and child's resizer property.
+	"I determine what measurement specification (`BlMeasurementSpec`) my child
+	should have based on parent's measurement spec and child's resizer property.
 	
 	parentSpec may have the following modes:
 	 - At Most: parent's size can be at most as provided value 
 	 - Exactly: parent's size equals provided value
 	 - Unspecified: parent still has no idea how big it should be
 	
-	usedSize is a number (should satisfy #isBlocFiniteFloat) describing how much child's size differs from parent one
+	usedSize is a number describing how much child's size differs from parent one
 		defined in parentSpec. usedSize can consist out of child's margin and/or
 		parent's padding. Custom layouts may introduce more parameters that influence
 		on final size of child.
@@ -356,7 +373,6 @@ BlLayout >> measurementSpecFor: parentSpec usedSize: usedSize resizer: childResi
 	 - Wrap Content: child tries to be big enough to fit contained subnodes
 	 - Exactly: child knows exactly how big it wants to be
 	"
-	<return: #BlMeasurementSpec>
 
 	| size |
    size := 0.0 max: (parentSpec size - usedSize).

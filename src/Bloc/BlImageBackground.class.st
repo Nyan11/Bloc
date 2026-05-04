@@ -9,7 +9,7 @@ Examples are provided by the class `BlImageBackgroundExamples`.
 "
 Class {
 	#name : #BlImageBackground,
-	#superclass : #BlBackground,
+	#superclass : #BlAbstractImageBackground,
 	#instVars : [
 		'image'
 	],
@@ -18,16 +18,25 @@ Class {
 
 { #category : #'instance creation' }
 BlImageBackground class >> image: aForm [
-	^ self new image: aForm
+
+	^ self new
+		image: aForm;
+		yourself
 ]
 
 { #category : #comparing }
 BlImageBackground >> = anotherObject [
 
 	self == anotherObject ifTrue: [ ^ true ].
-	(anotherObject isKindOf: self class) ifFalse: [ ^ false ].
-
+	anotherObject class = self class ifFalse: [ ^ false ].
+	anotherObject opacity = self opacity ifFalse: [ ^ false ].
 	^ anotherObject image = self image
+]
+
+{ #category : #accessing }
+BlImageBackground >> height [
+
+	^ image height
 ]
 
 { #category : #accessing }
@@ -46,16 +55,8 @@ BlImageBackground >> image: aForm [
 	image := aForm
 ]
 
-{ #category : #testing }
-BlImageBackground >> isTransparent [
-	"Unfortunately there is no fast way to detect if a Form is completely transparent,
-	the only check we can afford to do is to see whether the extent of the form is positive"
+{ #category : #accessing }
+BlImageBackground >> width [
 
-	^ (self opacity closeTo: 0) or: [ self image extent min = 0 ]
-]
-
-{ #category : #geometry }
-BlImageBackground >> matchExtent: anExtent [
-	"Not sure what we should do with image background.
-	Will implement later"
+	^ image width
 ]

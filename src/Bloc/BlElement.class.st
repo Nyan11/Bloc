@@ -46,8 +46,8 @@ You can learn Bloc following a memory game tutorial: [00-memory-game.pillar](fil
 Class {
 	#name : #BlElement,
 	#superclass : #Object,
-	#traits : 'TBlTransformable + TBlEventTarget + TBlDebug',
-	#classTraits : 'TBlTransformable classTrait + TBlEventTarget classTrait + TBlDebug classTrait',
+	#traits : 'TBlLayoutResizable + TBlTransformable + TBlEventTarget + TBlDebug',
+	#classTraits : 'TBlLayoutResizable classTrait + TBlTransformable classTrait + TBlEventTarget classTrait + TBlDebug classTrait',
 	#instVars : [
 		'spaceReference',
 		'parent',
@@ -77,6 +77,13 @@ BlElement class >> epsilon [
 BlElement class >> id: aStringOrSymbol [
 
 	^ self new id: aStringOrSymbol
+]
+
+{ #category : #'layout anchors' }
+BlElement >> actionAnchor: aBlock [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) 
+		  actionAnchor: aBlock
 ]
 
 { #category : #'api - animations' }
@@ -116,8 +123,8 @@ BlElement >> addChild: anElement after: anotherElement [
 BlElement >> addChild: anElement as: aBlElementId [
 	"Add a given element to my children and make it a named container, so that
 	we could add children in that container"
+
 	| aChildId |
-	
 	aChildId := aBlElementId asBlocElementId.
 	
 	self
@@ -296,8 +303,23 @@ BlElement >> allChildrenBreadthFirstDetect: aBlock ifFound: ifFoundBlock ifNone:
 
 { #category : #'api - children enumeration' }
 BlElement >> allChildrenBreadthFirstDo: aBlock [ 
+	" run the block for all children breadth first "
+
 	self childrenDo: aBlock.
 	self childrenDo: [ :each | each allChildrenBreadthFirstDo: aBlock ]
+]
+
+{ #category : #'api - children enumeration' }
+BlElement >> allChildrenBreadthFirstDo: aBlock while: aConditionBlock [
+	" run the block for all children breadth first while aConditionBlock value is true.
+	If aConditionBlock value is false, then the enumeration stops (the children are not enumerated) "
+
+	| allowedChildren |
+	allowedChildren := self children select: [ :each |
+		                   aConditionBlock value: each ].
+	allowedChildren do: [ :each | aBlock value: each ].
+	allowedChildren do: [ :each |
+		each allChildrenBreadthFirstDo: aBlock while: aConditionBlock ]
 ]
 
 { #category : #'api - children enumeration' }
@@ -329,9 +351,33 @@ BlElement >> allChildrenBreadthFirstWithDepthDo: elementAndDepthBlock [
 ]
 
 { #category : #'api - children enumeration' }
+BlElement >> allChildrenCount [
+
+	| count |
+	count := 0.
+	self allChildrenDepthFirstDo: [ :_ | count := count + 1 ].
+	^ count
+]
+
+{ #category : #'api - children enumeration' }
 BlElement >> allChildrenDepthFirstDo: aBlock [
+	" run the block for all children depth first  "
+
 	self childrenDo: [ :each | each allChildrenDepthFirstDo: aBlock ].
 	self childrenDo: aBlock
+]
+
+{ #category : #'api - children enumeration' }
+BlElement >> allChildrenDepthFirstDo: aBlock while: aConditionBlock [
+	" run the block for all children depth first while aConditionBlock value is true.
+	If aConditionBlock value is false, then the enumeration stops (the children are not enumerated) "
+
+	| allowedChildren |
+	allowedChildren := self children select: [ :each |
+		                   aConditionBlock value: each ].
+	allowedChildren do: [ :each |
+		each allChildrenDepthFirstDo: aBlock while: aConditionBlock ].
+	allowedChildren do: aBlock
 ]
 
 { #category : #'children accessing' }
@@ -355,14 +401,20 @@ BlElement >> allParentsDo: aBlock [
 	"Evaluate a block with my every parent as an argument starting from my direct parent
 	up to the top most parent (excluding myself).
 	If I don't have a parent - does nothing"
-	
+
 	| current |
 	current := self.
-	
-	[ current := current parent  ] 
-		whileNotNil: [ aBlock value: current ].
-	
-	^ self
+	[ current := current parent ] whileNotNil: [ aBlock value: current ]
+]
+
+{ #category : #'children testing' }
+BlElement >> allParentsInclude: anElement [
+	"Return true if I have a given element in my parent chain, false otherwise"
+
+	self allParentsDo: [ :aParentElement |
+		aParentElement = anElement ifTrue: [ ^ true ] ].
+
+	^ false
 ]
 
 { #category : #'children accessing' }
@@ -379,11 +431,25 @@ BlElement >> allParentsTo: aParentElement do: aBlock [
 	"Evaluate a block with each of my parents as an argument starting from my direct parent
 	up to the given parent element (excluding myself).
 	If I don't have a parent - does nothing"
-	
+
+	self
+		deprecated: 'Please use #allParentsUpTo:do: instead'
+		transformWith: 
+			'`@receiver allParentsTo: `@arg1 do: `@arg2' -> 
+			'`@receiver allParentsUpTo: `@arg1 do: `@arg2'.
+		
+	self allParentsUpTo: aParentElement do: aBlock
+]
+
+{ #category : #'children accessing' }
+BlElement >> allParentsUpTo: aParentElement do: aBlock [
+	"Evaluate a block with each of my parents as an argument starting from my direct parent
+	up to the given parent element (excluding myself).
+	If I don't have a parent - does nothing"
+
 	self allParentsDo: [ :eachParent |
 		aBlock value: eachParent.
-		eachParent == aParentElement
-			ifTrue: [ ^ self ] ]
+		eachParent = aParentElement ifTrue: [ ^ self ] ]
 ]
 
 { #category : #'event handling' }
@@ -409,12 +475,6 @@ BlElement >> allowMouseEvents [
 	flags addShouldHandleMouseEvents.
 ]
 
-{ #category : #'event handling' }
-BlElement >> allowMousePickOutsideEvent [
-
-	self userData at: #shouldHandleMousePickOutsideEvent put: true
-]
-
 { #category : #layout }
 BlElement >> applyLayoutIn: aBlBounds [
 	
@@ -422,17 +482,24 @@ BlElement >> applyLayoutIn: aBlBounds [
 
 { #category : #layout }
 BlElement >> applyLayoutIn: aBlBounds context: aBlElementBoundsUpdateContext [
+
 	self errorHandler
 		with: self
-		do: [ self applyLayoutSafelyIn: aBlBounds context: aBlElementBoundsUpdateContext ]
-		failed: [ self applyLayoutThatFailedIn: aBlBounds context: aBlElementBoundsUpdateContext ]
+		do: [
+				self
+					applyLayoutSafelyIn: aBlBounds
+					context: aBlElementBoundsUpdateContext ]
+		failed: [
+				self
+					applyLayoutThatFailedIn: aBlBounds
+					context: aBlElementBoundsUpdateContext ]
 ]
 
 { #category : #'private - layout' }
 BlElement >> applyLayoutSafelyIn: aRectangle context: aBlElementBoundsUpdateContext [
 	"Layout me and my children within aRectangle in my local coordinates.
 	Note: aRectangle may be a temporary or mutable rectangle, so you must not
-	store or refer it without making a copy!
+	store or refer to it without making a copy!
 	Note: subclasses should not override me, instead override onLayout: for concrete implementation.
 	aRectangle must not be nil"
 	| oldExtent newExtent newPosition extentChanged |
@@ -495,18 +562,6 @@ BlElement >> asForm [
 	^ BlHostRenderer preferableClass newFormFrom: self
 ]
 
-{ #category : #converting }
-BlElement >> asScrollableElement [
-	| scrollable |
-	self removeFromParent.
-	scrollable := self newScrollableParent.
-	scrollable constraintsDo: [ :c |
-		c horizontal matchParent.
-		c vertical matchParent ].
-	scrollable addChild: self.
-	^ scrollable
-]
-
 { #category : #'children add/remove' }
 BlElement >> attachChild: anElement [
 	"Attaches previously detached element as my last direct child.
@@ -559,7 +614,7 @@ BlElement >> attachSpace [
 	self isFocused
 		ifTrue: [ self requestFocus: self ]
 		ifFalse: [
-			self space focusOwner == self
+			self space focusOwner == self focusHolder
 				ifTrue: [ self loseFocus: self ] ].
 
 	self taskQueue isEmpty
@@ -673,6 +728,24 @@ BlElement >> border: aBlBorder [
 	self invalidate
 ]
 
+{ #category : #'layout anchors' }
+BlElement >> bottomAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) bottomAnchor
+]
+
+{ #category : #'layout anchors' }
+BlElement >> bottomLeftAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) bottomLeftAnchor
+]
+
+{ #category : #'layout anchors' }
+BlElement >> bottomRightAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) bottomRightAnchor
+]
+
 { #category : #'geometry bounds' }
 BlElement >> bounds [
 	<return: #BlElementBounds>
@@ -684,7 +757,7 @@ BlElement >> bounds [
 BlElement >> bounds: aBounds [
 
 	self position: aBounds position.
-	self size: aBounds extent
+	self extent: aBounds extent
 ]
 
 { #category : #'private - accessing' }
@@ -694,38 +767,20 @@ BlElement >> boundsCache [
 
 { #category : #'geometry bounds' }
 BlElement >> boundsInLocal [
-	<return: #Rectangle>
 
 	^ boundsCache boundsInLocal
 ]
 
 { #category : #'geometry bounds' }
 BlElement >> boundsInLocal: aBounds [
-	"I load my local bounds in the given mutable bounds and return it.
+	"Load my local bounds in the given mutable bounds and return it.
 	I do not rely on cache and always provide actual bounds.
 	Local Bounds is nothing else than the bounds with origin point set to 0@0
 	and with extent equal to my pure extent.
 	Local Bounds property does not take effect or border into account.
 	I am a part of internal api, use me with caution"
-	<return: #BlBounds>
 
 	^ self bounds boundsInLocal: aBounds
-]
-
-{ #category : #'geometry bounds' }
-BlElement >> boundsInParent [
-	self deprecated: 'Use `element bounds inParent` instead'.
-
-	^ self bounds inParent asRectangle
-]
-
-{ #category : #'geometry bounds' }
-BlElement >> boundsInParent: aBounds [
-	<return: #BlBounds>
-	
-	self deprecated: 'Use `element bounds inParent` instead'.
-	
-	^ self localBoundsToParent: (self boundsInLocal: aBounds)
 ]
 
 { #category : #'geometry bounds' }
@@ -734,22 +789,16 @@ BlElement >> boundsInSpace [
 ]
 
 { #category : #'geometry bounds' }
-BlElement >> boundsInSpace: aBounds [
-	"I load my bounds in space in a given mutable rectangle and return provided one.
-	I do not rely on cache and always provide actual bounds.
-	I am a part of internal api, use me with caution"
-	<return: #BlBounds>
-
-	self boundsInLocal: aBounds.
-	self localBoundsToGlobal: aBounds.
-	^ aBounds
-]
-
-{ #category : #'geometry bounds' }
 BlElement >> boundsInWindow [
 	^ self isAttachedToSceneGraph
 		ifTrue: [ boundsCache boundsInSpace scaleBy: self space windowScale ]
 		ifFalse: [ boundsCache boundsInSpace ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> centerAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) centerAnchor
 ]
 
 { #category : #updating }
@@ -774,46 +823,7 @@ BlElement >> childIndexOf: anElement [
 ]
 
 { #category : #'children accessing' }
-BlElement >> childNamed: aChildName [
-	<return: #BlElement>
-	
-	self 
-		deprecated:  'Use childWithId: instead' 
-		transformWith: '`@receiver childNamed: `@statements1' -> '`@receiver childWithId: `@statements1'.
-
-	^ self childWithId: aChildName
-]
-
-{ #category : #'children accessing' }
-BlElement >> childNamed: aContainerName ifFound: ifFoundBlock [
-	<return: #BlElement>
-	
-	self 
-		deprecated:  'Use childWithId:ifFound: instead' 
-		transformWith: '`@receiver childNamed: `@statements1 ifFound: `@statements2' -> '`@receiver childWithId: `@statements1 ifFound: `@statements2'.
-
-	^ self
-		childWithId: aContainerName
-		ifFound: ifFoundBlock
-]
-
-{ #category : #'children accessing' }
-BlElement >> childNamed: aContainerName ifFound: ifFoundBlock ifNone: ifNoneBlock [
-	<return: #BlElement>
-	
-	self 
-		deprecated:  'Use childWithId:ifFound:ifNone: instead' 
-		transformWith: '`@receiver childNamed: `@statements1 ifFound: `@statements2 ifNone: `@statements3' -> '`@receiver childWithId: `@statements1 ifFound: `@statements2 ifNone: `@statements3'.
-
-	^ self
-		childWithId: aContainerName
-		ifFound: ifFoundBlock
-		ifNone: ifNoneBlock
-]
-
-{ #category : #'children accessing' }
 BlElement >> childWithId: aBlElementId [
-	<return: #BlElement>
 
 	self
 		childWithId: aBlElementId
@@ -885,7 +895,7 @@ BlElement >> childrenAt: aPoint do: aBlock [
 
 	anyChildFound := false.
 	
-	self children sortedByElevationReversed do: [ :eachChildElement |
+	self children sortedByElevation reverseDo: [ :eachChildElement |
 		| aPointInChildCoordinates |
 		aPointInChildCoordinates := eachChildElement parentPointToLocal: aPoint.
 
@@ -895,17 +905,6 @@ BlElement >> childrenAt: aPoint do: aBlock [
 				anyChildFound := true ] ].
 
 	^ anyChildFound
-]
-
-{ #category : #'geometry bounds convertion' }
-BlElement >> childrenBoundsToLocal: aBounds [
-	"In-place transform bounds from my childrens' coordinates to my local coordinates.
-	Note, that I do not return a new rectangle and instead mutate provided one,
-	so do not forget to send #asRectangle to given mutable rectangle in order to get
-	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
-	
-	^ aBounds
 ]
 
 { #category : #'children accessing' }
@@ -993,6 +992,33 @@ BlElement >> compositionLayer: aCompositionLayer [
 		put: aCompositionLayer
 ]
 
+{ #category : #'geometry bounds' }
+BlElement >> computeEffectBoundsInto: aBlBounds [
+
+	^ self effect computeEffectBoundsInto: aBlBounds
+]
+
+{ #category : #'geometry bounds' }
+BlElement >> computeInvalidationBoundsInto: aBounds [
+	"Compute the bounds of self, including my children recursively, in my local
+	coordinates that would be invalidated if #invalidate would be sent to me."
+
+	self computeVisualBoundsInto: aBounds.
+	self computeEffectBoundsInto: aBounds.
+	
+	aBounds merge: self boundsInLocal.
+
+	(self clipChildren not and: [ self hasChildren ]) ifTrue: [ 
+		| aChildBounds |
+		aChildBounds := BlBounds new.
+		self children do: [ :anElement |
+			anElement computeInvalidationBoundsInto: aChildBounds.
+			anElement localBoundsToParent: aChildBounds.
+			aBounds merge: aChildBounds ] ].
+
+	^ aBounds
+]
+
 { #category : #'private - layout' }
 BlElement >> computeLayout [
 	"Private! Never use me outside of #forceLayout"
@@ -1011,11 +1037,11 @@ BlElement >> computeLayout [
 			widthSpec := BlMeasurementSpec exact: maxExtent x.
 			heightSpec := BlMeasurementSpec exact: maxExtent y.
 
-			self measure: (BlExtentMeasurementSpec new
+			self measure: (BlExtentMeasurementSpec
 				widthSpec: (self layout
 					measurementSpecFor: widthSpec
 					usedSize:  0.0
-					resizer: self constraints horizontal resizer);
+					resizer: self constraints horizontal resizer)
 				heightSpec: (self layout
 					measurementSpecFor: heightSpec
 					usedSize:  0.0
@@ -1030,6 +1056,12 @@ BlElement >> computeLayout [
 		
 	relayoutCounter isZero
 		ifFalse: [ self dispatchLayoutDone ]
+]
+
+{ #category : #'geometry bounds' }
+BlElement >> computeVisualBoundsInto: aBounds [
+
+	self geometry strokedBounds: aBounds of: self
 ]
 
 { #category : #'private - accessing' }
@@ -1063,24 +1095,6 @@ BlElement >> constraintsDo: aBlock [
 	self requestLayout
 ]
 
-{ #category : #accessing }
-BlElement >> containerName [
-	<return: #Symbol or: nil>
-
-	self deprecated: 'Use #id instead. Cannot use auto rewriting because of very used method, see https://github.com/pharo-graphics/Bloc/issues/207'.
-	
-	^ self id
-]
-
-{ #category : #accessing }
-BlElement >> containerName: aSymbol [
-	"Give this element a container name (a Symbol) which can be used to find an element by its name"
-
-	self deprecated: 'Use #id: instead. Cannot use auto rewriting because of very used method, see https://github.com/pharo-graphics/Bloc/issues/207'.
-
-	self id: aSymbol
-]
-
 { #category : #'geometry testing' }
 BlElement >> containsGlobalPoint: aPoint [
 	(self geometryBoundsInSpace containsPoint: aPoint)
@@ -1103,7 +1117,7 @@ BlElement >> containsPoint: aPoint [
 { #category : #copying }
 BlElement >> copy [
 	"Visual elements can not be copied.
-	The reason for that is unpredictable amount of conflicting copying behaviours.
+	The reason for that is the unpredictable amount of conflicting copying behaviours.
 	For example, what should happen if a copied element is added to the parent?
 	Should we create a new element without the parent or add a copied one to the parent of
 	the original element? What should we do with View Models? How to deal with event handlers? ...
@@ -1112,6 +1126,12 @@ BlElement >> copy [
 	and let users instantiate elements by themselves in the way they want it"
 
 	self shouldNotImplement
+]
+
+{ #category : #'geometry bounds' }
+BlElement >> damagedBoundsInSpace [
+
+	^ boundsCache damagedBoundsInSpace
 ]
 
 { #category : #copying }
@@ -1204,13 +1224,6 @@ BlElement >> defaultOutskirts [
 ]
 
 { #category : #initialization }
-BlElement >> defaultTransformation [
-	"Return an instance of `BlElementTransformation` that plays a role of my default transformation."
-
-	^ BlElementIdentityTransformation uniqueInstance
-]
-
-{ #category : #initialization }
 BlElement >> defaultVisibility [
 	<return: #BlVisibility>
 
@@ -1292,17 +1305,6 @@ BlElement >> detachSpace [
 		description: [ 'Can not detach space when not attached' ].
 
 	spaceReference := BlDetachedSpaceReference uniqueInstance
-]
-
-{ #category : #'children accessing' }
-BlElement >> directChildNamed: aContainerName ifFound: ifFoundBlock ifNone: ifNoneBlock [
-	<return: #Object>
-		
-	self 
-		deprecated:  'Use directChildNamed:ifFound:ifNone: instead' 
-		transformWith: '`@receiver directChildNamed: `@statements1 ifFound: `@statements2 ifNone: `@statements3' -> '`@receiver directChildWithId: `@statements1 ifFound: `@statements2 ifNone: `@statements3'.
-
-	^ self directChildWithId: aContainerName ifFound: ifFoundBlock ifNone: ifNoneBlock
 ]
 
 { #category : #'children accessing' }
@@ -1396,23 +1398,6 @@ BlElement >> dispatchLayoutDone [
 	self children do: [ :aChildElement | aChildElement dispatchLayoutDone ]
 ]
 
-{ #category : #layout }
-BlElement >> dispatchMousePickedOutside: aMouseOutsideEvent [
-	"
-	I am triggered by the space as soon as a mouse down or up occurs.
-	I am recursively dispatched top-down through the scene graph and the whole composition tree of the elements"
-
-	aMouseOutsideEvent isConsumed ifTrue: [ ^ self ].
-	self children do: [ :aChildElement |
-		aChildElement dispatchMousePickedOutside: aMouseOutsideEvent clone ].
-	" Am I allowed to manage mouse pick outside ?"
-	self shouldHandleMousePickOutsideEvent ifFalse: [ ^ self ].
-	" does my bounds contains the event position, if so, the picked point is inside myself "
-	(self containsGlobalPoint: aMouseOutsideEvent originalEvent position)
-		ifTrue: [ ^ self ].
-	self dispatchEvent: aMouseOutsideEvent
-]
-
 { #category : #'children dispatching' }
 BlElement >> dispatchRemovedFromParent: aParentElement [
 	"Sent after I was removed from my parent and is not longer its direct child.
@@ -1485,24 +1470,24 @@ BlElement >> effect: aBlEffect [
 
 	visuals := visuals effect: aBlEffect.
 
-	self boundsCache invalidateBoundsInLocal.
+	boundsCache invalidateLocalBounds.
 	self invalidate.
 ]
 
 { #category : #'geometry bounds' }
 BlElement >> effectBounds [
-	^ (self effectBounds: BlBounds new) asRectangle
-]
 
-{ #category : #'geometry bounds' }
-BlElement >> effectBounds: aBlBounds [
-	^ self effect effectBounds: aBlBounds of: self
+	| aBounds |
+	aBounds := BlBounds new.
+	self computeVisualBoundsInto: aBounds.
+	self computeEffectBoundsInto: aBounds.
+
+	^ aBounds "asRectangle"
 ]
 
 { #category : #'private - accessing' }
 BlElement >> elementId [
 
-	<return: #BlElementId>
 	^ self userData at: #elementId ifAbsent: [ BlElementId noId ]
 ]
 
@@ -1521,12 +1506,15 @@ BlElement >> elevation [
 
 { #category : #'api - look' }
 BlElement >> elevation: aBlElevation [
+
 	visuals := visuals elevation: aBlElevation.
 
 	"when elevation changes, it is enough to just notify our parent, since
 	my rendering state does not change, only the order in which parent paints its children"
 	self hasParent
-		ifTrue: [ self parent invalidate ]
+		ifTrue: [ 
+			self parent children elevationChanged.
+			self parent invalidate ]
 ]
 
 { #category : #'api - tasks' }
@@ -1543,7 +1531,6 @@ BlElement >> enqueueTask: aBlTask [
 
 { #category : #accessing }
 BlElement >> errorHandler [
-	<return: #BlErrorHandler>
 
 	^ errorHandler
 ]
@@ -1562,20 +1549,29 @@ BlElement >> extent [
 	Extent is a point with `x` component representing my width
 	and y component representing my height accordingly"
 
-	<return: #Point>
-	self
-		flag:
-			'TODO as extent: is deprecated, should this be as well in favor of size?'.
 	^ self bounds extent
 ]
 
 { #category : #'geometry extent' }
 BlElement >> extent: aPoint [ 
-	self 
-		deprecated: 'Use size: instead'
-		on: 	'1 October 2017' 
-		in: 'Pharo-7.0-alpha.build.132.sha.4ea2f39a9f43185d31b844be5ad33b677f43bf17'.
-	^ self size: aPoint 
+
+	| aLayoutConstraints |
+	aLayoutConstraints := self constraints.
+	(aLayoutConstraints horizontal resizer isExact and: [ 
+		aLayoutConstraints horizontal resizer size = aPoint x 
+			and: [ aLayoutConstraints vertical resizer isExact
+				and: [ aLayoutConstraints vertical resizer size = aPoint y ] ] ])
+		ifTrue: [ ^ self ].
+
+	self constraintsDo: [ :c |
+		c horizontal exact: aPoint x.
+		c vertical exact: aPoint y ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> extentAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) extentAnchor
 ]
 
 { #category : #'event handling' }
@@ -1603,8 +1599,7 @@ BlElement >> findMouseEventTargetAt: aPoint [
 	(self clipChildren and: [ doWantEvent not ])
 		ifTrue: [ ^ nil ].
 
-	self children sortedByElevationReversed
-		do: [ :eachChild |
+	self children sortedByElevation reverseDo: [ :eachChild |
 			(eachChild findMouseEventTargetAt: aPoint)
 				ifNotNil: [ :aTargetElement | ^ aTargetElement ] ].
 	
@@ -1636,6 +1631,13 @@ BlElement >> firstCommonParent: anElement ifFound: aFoundBlock ifNone: aNoneBloc
 				ifTrue: [ ^ aFoundBlock value: myParent ] ] ].
 	
 	^ aNoneBlock value
+]
+
+{ #category : #'focus requesting' }
+BlElement >> focusHolder [
+	"Answer the element that will be actually focused when #requestFocus is sent."
+
+	^ self
 ]
 
 { #category : #accessing }
@@ -1677,6 +1679,7 @@ BlElement >> focused: aBoolean [
 
 { #category : #'geometry bounds' }
 BlElement >> focusedBounds [
+
 	^ (self focusedBounds: BlBounds new) asRectangle
 ]
 
@@ -1686,7 +1689,6 @@ BlElement >> focusedBounds: aBlBounds [
 	is used to search next focusable element. By default focused bounds property
 	is just local bounds. Override me to return more specific area, for example
 	cursor bounds or selected cell in the table"
-	<return: #BlBounds>
 	
 	^ self boundsInLocal: aBlBounds
 ]
@@ -1740,7 +1742,7 @@ BlElement >> geometry: aBlGeometry [
 
 	"clear path cache after updating geometry path"
 	self geometry releaseCache.
-	boundsCache invalidateBoundsInLocal.
+	boundsCache invalidateLocalBounds.
 
 	"extent might not change, so we need to update geometry manually"
 	self updateGeometry.
@@ -1753,6 +1755,7 @@ BlElement >> geometry: aBlGeometry [
 
 { #category : #'geometry bounds' }
 BlElement >> geometryBounds [
+
 	^ boundsCache geometryBounds
 ]
 
@@ -1773,17 +1776,8 @@ BlElement >> geometryBoundsInSpace [
 	Note, that geometry bounds may differ from #boundsInSpace for the case of non-trivial geometry.
 	Geometry bounds in space is used to find out if a mouse event position is within the element.
 	GEOMETRY BOUNDS PROPERTY DOES NOT TAKE EFFECT OR BORDER OR BACKGROUND INTO ACCOUNT"
-	<return: #Rectangle>
 
 	^ boundsCache geometryBoundsInSpace
-]
-
-{ #category : #'geometry bounds' }
-BlElement >> geometryBoundsInSpace: aBlBounds [
-	
-	self geometryBounds: aBlBounds.
-	self localBoundsToGlobal: aBlBounds.
-	^ aBlBounds
 ]
 
 { #category : #'geometry bounds convertion' }
@@ -1792,15 +1786,9 @@ BlElement >> globalBoundsToLocal: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
-
-	"Checking for very common mistake"
-	aBounds isRectangle
-		ifTrue: [ self error: 'Was given a Rectangle ', aBounds asString, ' while it should be Bounds' ].
 
 	"First delegate transformation to my parent if I have one"
-	self hasParent
-		ifTrue: [ self parent globalBoundsToLocal: aBounds ].
+	self hasParent ifTrue: [ self parent globalBoundsToLocal: aBounds ].
 
 	"and then transform provided bounds from parent coordinates to my local ones"
 	self parentBoundsToLocal: aBounds.
@@ -1812,26 +1800,20 @@ BlElement >> globalBoundsToLocal: aBounds [
 BlElement >> globalBoundsToMine: aBlBounds fromParent: aParentElement [
 	"In-place transform provided bounds from coordinate system of a given parent
 	to my local coordinates and return a result"
-	<return: #BlBounds>
+
 	| theParents |
-
-	aParentElement == self
-		ifTrue: [ ^ aBlBounds ].
-
-	self
-		assert: [ self hasParent: aParentElement ]
-		description: [ 'A given element must be my parent (be in my children composition tree)' ].
+	aParentElement == self ifTrue: [ ^ aBlBounds ].
 
 	theParents := Array streamContents: [ :aStream |
-		| eachParent |
-		
-		aStream nextPut: self.
-		eachParent := self parent.
-		[ eachParent == aParentElement ] whileFalse: [
-			aStream nextPut: eachParent.
-			eachParent := eachParent parent ] ].
+		              | eachParent |
+		              aStream nextPut: self.
+		              eachParent := self parent.
+		              [ eachParent == aParentElement ] whileFalse: [
+			              aStream nextPut: eachParent.
+			              eachParent := eachParent parent ] ].
 
-	theParents reverseDo: [ :eachParent | eachParent parentBoundsToLocal: aBlBounds ].
+	theParents reverseDo: [ :eachParent |
+		eachParent parentBoundsToLocal: aBlBounds ].
 
 	^ aBlBounds
 ]
@@ -1897,7 +1879,9 @@ BlElement >> globalScale [
 { #category : #'children testing' }
 BlElement >> hasAnyInParentChain: aCollection [
 	"Return true if any one in the given collection in my parent chain (including myself) "
-	
+
+	self deprecated: 'See https://github.com/pharo-graphics/Bloc/issues/715'.
+
 	^ aCollection anySatisfy: [ :e | self hasInParentChain: e ]
 ]
 
@@ -1942,9 +1926,14 @@ BlElement >> hasFocusable [
 { #category : #'children testing' }
 BlElement >> hasInParentChain: anElement [
 	"Return true if I have a given element in my parent chain, or if I am anElement "
-	<return: #Boolean>
 
-	^ anElement = self or: [ self hasParent: anElement ]
+	self
+		deprecated: 'Please use #withAllParentsInclude: instead.'
+		transformWith:
+			'`@receiver hasInParentChain: `@arg' ->
+			'`@receiver withAllParentsInclude: `@arg'.
+
+	^ self withAllParentsInclude: anElement
 ]
 
 { #category : #'event management accessing' }
@@ -1960,7 +1949,10 @@ BlElement >> hasNextEventTarget [
 
 { #category : #'children testing' }
 BlElement >> hasOwner [
-	<return: #Boolean>
+
+	self
+		deprecated: 'Use hasParent instead of current one'
+		transformWith: '`@receiver hasOwner' -> '`@receiver hasParent'.
 
 	^ self hasParent
 ]
@@ -1970,7 +1962,6 @@ BlElement >> hasParent [
 	"Return true if I have a parent, otherwise false.
 	Being added as direct child to other element does not necessary
 	mean that I am in the space scene graph"
-	<return: #Boolean>
 
 	^ self parent isNotNil
 ]
@@ -1979,11 +1970,11 @@ BlElement >> hasParent [
 BlElement >> hasParent: anElement [
 	"Return true if I have a given element in my parent chain, false otherwise"
 
-	self allParentsDo: [ :aParentElement |
-		aParentElement == anElement
-			ifTrue: [ ^ true ] ].
+	self
+		deprecated: 'Use allParentsInclude: instead'
+		transformWith: '`@rcvr hasParent: `@arg' -> '`@rcvr allParentsInclude: `@arg'.
 
-	^ false
+	^ self allParentsInclude: anElement
 ]
 
 { #category : #'api - bounds' }
@@ -1993,16 +1984,26 @@ BlElement >> height [
 
 { #category : #'api - bounds' }
 BlElement >> height: aNumber [
-	<event: #BlElementExtentChangedEvent>
-	| aLayoutConstraints |
 
+	| aLayoutConstraints |
 	aLayoutConstraints := self constraints.
-	(aLayoutConstraints vertical resizer isExact and: [ 
+	(aLayoutConstraints vertical resizer isExact and: [
 		aLayoutConstraints vertical resizer size = aNumber ])
 		ifTrue: [ ^ self ].
 
-	self constraintsDo: [ :c |
-		c vertical exact: aNumber ]
+	self constraintsDo: [ :c | c vertical exact: aNumber ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> heightAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) heightAnchor
+]
+
+{ #category : #'layout anchors' }
+BlElement >> horizontalCenterAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) horizontalCenterAnchor
 ]
 
 { #category : #accessing }
@@ -2048,35 +2049,51 @@ BlElement >> inUIProcessDo: aBlock [
 	If the active process is already the UI process, evaluate immediately. 
 	Otherwise, queue up for the next frame."
 
-	| uiProcess |
-	self isAttachedToSceneGraph ifTrue: [ 
-		self space host uiProcessDo: [ :uiProc | uiProcess := uiProc ] ].
-
-	uiProcess = Processor activeProcess
-		ifTrue: [ aBlock value ]
-		ifFalse: [ 
+	self inUIProcessDo: aBlock elseDo: [
 			self enqueueTask: (BlTaskAction new
 					 action: aBlock;
 					 yourself) ]
 ]
 
+{ #category : #processing }
+BlElement >> inUIProcessDo: aBlock elseDo: altBlock [
+	"Run the supplied block in the UI process else run the alternative block
+	If the active process is already the UI process, evaluate immediately. 
+	Otherwise, queue up for the next frame."
+
+	| uiProcess |
+	self isAttachedToSceneGraph ifTrue: [ 
+		self space host uiProcessDo: [ :uiProc | uiProcess := uiProc ] ].
+
+	uiProcess = Processor activeProcess
+		ifTrue: aBlock 
+		ifFalse: altBlock
+]
+
 { #category : #initialization }
 BlElement >> initialize [
+
 	super initialize.
 
 	spaceReference := BlNullSpaceReference uniqueInstance.
 	visuals := BlDefaultVisuals uniqueInstance.
 
 	boundsCache := BlBoundsCache on: self.
-	bounds := BlElementLocalBounds new referenceElement: self.
-	measuredBounds := BlElementLocalBounds new referenceElement: self.
+	bounds :=
+		BlElementLocalBounds new
+			referenceElement: self;
+			yourself.
+	measuredBounds :=
+		BlElementLocalBounds new
+			referenceElement: self;
+			yourself.
 
 	self initializeEventDispatcher.
 	
 	constraints := self defaultLayoutCommonConstraints.
 	self resetChildrenArray.
 
-	transformation := self defaultTransformation asCachedTransformation.
+	transformation := BlElementCachedIdentityTransformation uniqueInstance.
 
 	layout := self defaultLayout.
 
@@ -2085,9 +2102,6 @@ BlElement >> initialize [
 	flags addShouldChildrenHandleMouseEvents.
 	flags addNeedsLayout.
 	flags addWaitingLayout.
-
-	"initialized lazily"
-	userData := nil.
 
 	taskQueue := BlTaskQueue new.
 	errorHandler := self defaultErrorHandler
@@ -2101,30 +2115,12 @@ BlElement >> initializeEventDispatcher [
 
 { #category : #'geometry bounds' }
 BlElement >> insets [
+
+	self
+		deprecated: 'Use #padding instead of current one'
+		transformWith: '`@receiver insets' -> '`@receiver padding'.
+
 	^ self padding
-]
-
-{ #category : #'change reporting' }
-BlElement >> invalidRect: aBlBounds [
-	"Invalidate a dirty rectangle of the display.
-	The bounds must be given in my own coordinates."
-
-	self invalidRect: aBlBounds from: self
-]
-
-{ #category : #'change reporting' }
-BlElement >> invalidRect: aBlBounds from: anElement [
-	"Translate dirty reports from an Element.
-	A rectangle is given in my own coordinates"
-
-	"avoid unnecessary computations of rectangle transformation"
-	self isAttachedToSceneGraph ifFalse: [ ^ self ].
-
-	"transform provided rectangle to my parent's coordinates before I pass it further"
-	self localBoundsToParent: aBlBounds.
-	self hasParent
-		ifTrue: [ self parent invalidRect: aBlBounds from: anElement ]
-		ifFalse: [ self space invalidRect: aBlBounds from: anElement ]
 ]
 
 { #category : #'change reporting' }
@@ -2159,10 +2155,10 @@ BlElement >> invalidateChildren [
 	self childrenDo: [ :each | each invalidate ]
 ]
 
-{ #category : #accessing }
+{ #category : #'geometry bounds' }
 BlElement >> invalidationBounds [
 
-	^ boundsCache invalidationBounds
+	^ self invalidationBounds: BlBounds new
 ]
 
 { #category : #'geometry bounds' }
@@ -2171,9 +2167,11 @@ BlElement >> invalidationBounds: aBounds [
 	coordinates that would be invalidated if #invalidate would be sent to me."
 
 	| anInvalidationBounds |
-	anInvalidationBounds := (self effectBounds: aBounds) merge: self boundsInLocal.
+	
+	self computeVisualBoundsInto: aBounds.
+	anInvalidationBounds := (self computeEffectBoundsInto: aBounds) merge: self boundsInLocal.
 
-	(self clipChildren and: [ self hasChildren ]) ifFalse: [ 
+	(self clipChildren not and: [ self hasChildren ]) ifTrue: [ 
 		| aChildBounds |
 		aChildBounds := BlBounds new.
 		self children do: [ :anElement |
@@ -2184,11 +2182,20 @@ BlElement >> invalidationBounds: aBounds [
 	^ anInvalidationBounds
 ]
 
-{ #category : #accessing }
+{ #category : #'geometry bounds' }
+BlElement >> invalidationBoundsInParent [
+
+	| result |
+	result := BlBounds new.
+	self invalidationBounds: result.
+	self localBoundsToParent: result.
+	^ result
+]
+
+{ #category : #'geometry bounds' }
 BlElement >> invalidationBoundsInSpace [
 
-	^ self localBoundsToGlobal: (BlBounds fromRectangle: self invalidationBounds)
-
+	^ boundsCache invalidationBoundsInSpace
 ]
 
 { #category : #'api - space' }
@@ -2230,7 +2237,9 @@ BlElement >> isFocused [
 	"Returns true if I am focused, false otherwise.
 	Note: It is possible that an element has focus but is not focused by itself."
 
-	^ visuals isFocused
+	^ self focusHolder = self
+		  ifTrue: [ visuals isFocused ]
+		  ifFalse: [ self focusHolder isFocused ]
 ]
 
 { #category : #testing }
@@ -2259,10 +2268,11 @@ BlElement >> isLayoutBoundary [
 	"Return true if I am a layout boundary, e.g. the layout recomputation requests should not be propagated up in the hierarchy.
 	Imagine an element matches parent in both directions or has a fixed size, in this case even if my children request layout update
 	I do not have to propagate it further because it will not have any influence on the parent"
-	<return: #Boolean>
-	
-	^ (self constraints horizontal resizer isExact or: [ self constraints horizontal resizer isMatchParent ])
-		and: [ self constraints vertical resizer isExact or: [ self constraints vertical resizer isMatchParent ] ]
+
+	^ (self constraints horizontal resizer isExact or: [
+		   self constraints horizontal resizer isMatchParent ]) and: [
+			  self constraints vertical resizer isExact or: [
+				  self constraints vertical resizer isMatchParent ] ]
 ]
 
 { #category : #layout }
@@ -2294,6 +2304,12 @@ BlElement >> isRoot [
 	<return: #Boolean>
 
 	^ self isAttachedToSceneGraph and: [ self space root = self ]
+]
+
+{ #category : #testing }
+BlElement >> isTextElement [ 
+
+	^ false
 ]
 
 { #category : #testing }
@@ -2335,6 +2351,13 @@ BlElement >> isVisibleInSpace [
 
 { #category : #accessing }
 BlElement >> labeled: aString [
+
+	self
+		deprecated: 'Use #id: instead. String will be converted to Symbol, too.'
+		transformWith:
+			'`@receiver labeled: `@arg' ->
+			'`@receiver id: `@arg'.
+
 	self id: aString asSymbol
 ]
 
@@ -2372,12 +2395,18 @@ BlElement >> layout: aBlLayout [
 { #category : #'api - layout' }
 BlElement >> layoutDo: aBlock [
 	"Perform aBlock with my layout as argument.
-	Nite: After evaluation I request a layout update.
+	Note: After evaluation I request a layout update.
 	aBlock must not be nil.
 	aBlock must accept exactly one argument"
 
 	aBlock value: self layout.
 	self requestLayout
+]
+
+{ #category : #'layout anchors' }
+BlElement >> leftAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) leftAnchor
 ]
 
 { #category : #'geometry bounds convertion' }
@@ -2386,7 +2415,6 @@ BlElement >> localBoundsToChildren: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
 	
 	^ aBounds
 ]
@@ -2397,37 +2425,31 @@ BlElement >> localBoundsToGlobal: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
-	
-	"Checking for very common mistake"
-	aBounds isRectangle
-		ifTrue: [ self error: 'Was given a Rectangle ', aBounds asString, ' while it should be Bounds' ].
 
 	"First we need to transform provided bounds from my local coordinates to parent ones"
 	self localBoundsToParent: aBounds.
 
 	"and then delegate transformation to my parent if I have one"
-	self hasParent
-		ifTrue: [ self parent localBoundsToGlobal: aBounds ].
+	self hasParent ifTrue: [ self parent localBoundsToGlobal: aBounds ].
 
 	^ aBounds
 ]
 
 { #category : #'geometry bounds convertion' }
-BlElement >> localBoundsToMine: aBlBounds fromChild: anElement [
+BlElement >> localBoundsToMine: aBounds fromChild: anElement [
 	"In-place transform provided bounds from coordinate system of a given descendant element
 	to my local coordinates and return a result"
 
 	| aParentElement |
-	anElement == self ifTrue: [ ^ aBlBounds ].
+	anElement == self ifTrue: [ ^ aBounds ].
 		
 	aParentElement := anElement.
 	[
-		aParentElement localBoundsToParent: aBlBounds.
+		aParentElement localBoundsToParent: aBounds.
 		aParentElement := aParentElement parent
 	] doWhileFalse: [ aParentElement == self ].
 			
-	^ aBlBounds
+	^ aBounds
 ]
 
 { #category : #'geometry bounds convertion' }
@@ -2436,7 +2458,6 @@ BlElement >> localBoundsToParent: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
 
 	"first apply transformation if we have one"
 	self transformation transformBounds: aBounds.
@@ -2444,10 +2465,7 @@ BlElement >> localBoundsToParent: aBounds [
 	"then translate according to my position within the parent.
 	Note, that an element might have a position even if it does not have a parent"
 	aBounds translateBy: self position.
-	
-	self hasParent
-		ifTrue: [ self parent childrenBoundsToLocal: aBounds ].
-	
+		
 	^ aBounds
 ]
 
@@ -2457,12 +2475,7 @@ BlElement >> localBoundsToWindow: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
 	
-	"Checking for very common mistake"
-	aBounds isRectangle
-		ifTrue: [ self error: 'Was given a Rectangle ', aBounds asString, ' while it should be BlBounds' ].
-
 	"First we need to transform provided bounds from my local coordinates to parent ones"
 	self localBoundsToGlobal: aBounds.
 
@@ -2499,16 +2512,17 @@ BlElement >> localPointToMine: aPoint fromChild: anElement [
 	"compute a point from provided point from coordinate system of a given descendant element
 	to my local coordinates"
 
-	| aParentElement pt |
+	| aParentElement result |
 	anElement == self ifTrue: [ ^ aPoint ].
-	pt := aPoint.
+
+	result := aPoint.
 	aParentElement := anElement.
-	[
-		pt := aParentElement localPointToParent: pt.
-		aParentElement := aParentElement parent
-	] doWhileFalse: [ aParentElement == self ].
-			
-	^ pt
+
+	[	result := aParentElement localPointToParent: result.
+		aParentElement := aParentElement parent ]
+			doWhileFalse: [ aParentElement == self ].
+
+	^ result
 ]
 
 { #category : #'geometry position convertion' }
@@ -2531,33 +2545,13 @@ BlElement >> localPointToParent: aPoint [
 ]
 
 { #category : #'focus requesting' }
-BlElement >> looseFocus [
-	self
-		deprecated: 'Use #loseFocus instead.'
-		transformWith: '`@receiver looseFocus' -> '`@receiver loseFocus'.
-
-	self loseFocus
-]
-
-{ #category : #'focus requesting' }
-BlElement >> looseFocus: aChildElement [
-	self
-		deprecated: 'Please use loseFocus: instead.'
-		transformWith:
-			'`@receiver looseFocus: `@statements1'
-				-> '`@receiver loseFocus: `@statements1'.
-
-	self loseFocus: aChildElement
-]
-
-{ #category : #'focus requesting' }
 BlElement >> loseFocus [
 	| anElementToLooseFocus |
 
 	anElementToLooseFocus := self isFocused
-		ifTrue: [ self ]
+		ifTrue: [ self focusHolder ]
 		ifFalse: [ self deepestFocusedChild
-			ifNil: [ self ] ].
+			ifNil: [ self focusHolder ] ].
 
 	anElementToLooseFocus isFocused
 		ifFalse: [ ^ self ].
@@ -2628,6 +2622,70 @@ BlElement >> markNeedsPaintFrom: anElement [
 					self space markNeedsPaint: self from: anElement ] ]
 ]
 
+{ #category : #'view - configuration' }
+BlElement >> maxExtent [
+
+	^ self maxWidth @ self maxHeight
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxExtent: aPoint [
+
+	self constraintsDo: [ :c |
+		c maxWidth: aPoint x.
+		c maxHeight: aPoint y ]
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxHeight [
+
+	"get maxHeight in constraints"
+	^ self constraints maxHeight
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxHeight: aNumber [
+
+	"set maxHeight in constraints"
+	self constraintsDo: [ :c | c maxHeight: aNumber ]
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxSize [
+
+	self
+		deprecated: 'Use #maxExtent instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver maxSize' ->
+			'`@receiver maxExtent'.
+
+	^ self maxExtent
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxSize: aPoint [
+
+	self
+		deprecated: 'Use #maxExtent: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver maxSize: `@arg' ->
+			'`@receiver maxExtent: `@arg'.
+
+	self maxExtent: aPoint
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxWidth [
+
+	^ self constraints maxWidth
+]
+
+{ #category : #'view - configuration' }
+BlElement >> maxWidth: aNumber [
+
+	self constraintsDo: [ :c | c maxWidth: aNumber ]
+]
+
 { #category : #layout }
 BlElement >> measure: anExtentMeasurementSpec [
 	<return: #Point>
@@ -2676,21 +2734,18 @@ BlElement >> measureThatFailed: anExtentMeasurementSpec [
 
 { #category : #layout }
 BlElement >> measuredBounds [
-	"Return my measured bounds where origin is my current position
-	and extent is measured extent.
-	@see BlElement>>#measuredExtent for more info"
-	<return: #BlElementBounds>
+	"Return my measured bounds (`BlElementBounds`) where origin is
+	my current position and extent is measured extent.
+	See BlElement>>#measuredExtent for more information."
 	
 	^ measuredBounds
 ]
 
 { #category : #layout }
 BlElement >> measuredExtent [
-	"Return my measured extent (as a Point) used during layout by layout strategies.
+	"Return my measured extent (as a `Point`) used during layout by layout strategies.
 	It is being computed during measuring step.
-	@see BlElement>>onMeasure:
-	measuredExtent can not be nil"
-	<return: #Point>
+	See BlElement>>onMeasure:"
 	
 	^ self measuredBounds extent
 ]
@@ -2732,6 +2787,70 @@ BlElement >> measuredWidth [
 	^ self measuredBounds width
 ]
 
+{ #category : #'view - configuration' }
+BlElement >> minExtent [
+
+	^ self minWidth @ self minHeight
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minExtent: aPoint [
+
+	self constraintsDo: [ :c |
+		c minWidth: aPoint x.
+		c minHeight: aPoint y ]
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minHeight [
+
+	"get minHeight in constraints"
+	^ self constraints minHeight
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minHeight: aNumber [
+
+	self constraintsDo: [ :c | c minHeight: aNumber ]
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minSize [
+
+	self
+		deprecated: 'Use #minExtent instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver minSize' ->
+			'`@receiver minExtent'.
+
+	^ self minExtent
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minSize: aPoint [
+
+	self
+		deprecated: 'Use #minExtent: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver minSize: `@arg' ->
+			'`@receiver minExtent: `@arg'.
+
+	self minExtent: aPoint
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minWidth [
+
+	"get from constraints"
+	^ self constraints minWidth
+]
+
+{ #category : #'view - configuration' }
+BlElement >> minWidth: aNumber [
+
+	self constraintsDo: [ :c | c minWidth: aNumber ]
+]
+
 { #category : #accessing }
 BlElement >> mouseCursor [
 	^ visuals mouseCursor 
@@ -2750,16 +2869,16 @@ BlElement >> needsPaint [
 	^ flags hasNeedsPaint
 ]
 
+{ #category : #'layout anchors' }
+BlElement >> neutralAnchor: aNeutralValue [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) neutralAnchor: aNeutralValue
+]
+
 { #category : #initialization }
 BlElement >> newEventDispatcher [
 
 	^ self defaultEventDispatcherClass on: self
-]
-
-{ #category : #converting }
-BlElement >> newScrollableParent [
-
-	^ BlScrollableElement new
 ]
 
 { #category : #'event management accessing' }
@@ -2797,6 +2916,12 @@ BlElement >> nextSiblingSuchThat: aSelectionBlock do: aBlock [
 		aSiblingChild := self parent childAt: eachIndex.
 		(aSelectionBlock value: aSiblingChild)
 			ifTrue: [ ^ aBlock value: aSiblingChild ] ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> nilAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) nilAnchor
 ]
 
 { #category : #'geometry hooks' }
@@ -2857,19 +2982,16 @@ BlElement >> onChildRemoved: anElement [
 
 { #category : #'children dispatching' }
 BlElement >> onChildToBeRemoved: anElement [
-	"Is sent right before a given child element is about to be removed"
-	
-	"at this point we should make sure that the focus is transfered to me (its parent) if the removed
-	child (or one of its children) had focus"
-	
+
+	| aPreviousFocusOwner |
+	anElement eventDispatcher dispatchToBeRemovedFromParent.
 	(self isAttachedToSceneGraph and: [ self space hasFocus: anElement ])
-		ifTrue: [
-			| aPreviousFocusOwner |
-			aPreviousFocusOwner := self space focusOwner.
-			self requestFocusDueTo: BlFocusDueToRemovedFromParentReason uniqueInstance.
-			"we should make sure that the removed element that previously had focus keeps the focused flag
-			in order to get focus back next time it is added to the scene"
-			aPreviousFocusOwner focused: true ].
+		ifFalse: [ ^ self ].
+
+	aPreviousFocusOwner := self space focusOwner.
+	self requestFocusDueToRemoval: true.
+	"we should make sure that the removed element that previously had focus keeps the focused flag in order to get focus back next time it is added to the scene"
+	aPreviousFocusOwner focused: true
 ]
 
 { #category : #'hooks - geometry' }
@@ -2877,7 +2999,7 @@ BlElement >> onExtentChanged [
 	"Is sent when my extent changed"
 
 	"extent changed => invalidate cached local bounds"
-	boundsCache invalidateBoundsInLocal.
+	boundsCache invalidateLocalBounds.
 	"extent changed => path also"
 	self updateGeometry.
 	"background might want to resize itself"
@@ -3037,18 +3159,6 @@ BlElement >> openInNewSpace [
 ]
 
 { #category : #convenience }
-BlElement >> openInOBlSpace [
-	"Add self to a new BlSpace and show it. Answer such space."
-	
-	self 
-		deprecated:  'Use #openInSpace instead' 
-		transformWith: '`@receiver openInOBlSpace' -> '`@receiver openInSpace'.
-	
-	^ self openInSpace
-
-]
-
-{ #category : #convenience }
 BlElement >> openInSpace [
 	"Add self to a new BlSpace and show it. Answer such space."
 	| sp |
@@ -3060,6 +3170,11 @@ BlElement >> openInSpace [
 
 { #category : #'geometry bounds' }
 BlElement >> outsets [
+
+	self
+		deprecated: 'Use #margin instead of current one'
+		transformWith: '`@receiver outsets' -> '`@receiver margin'.
+
 	^ self margin
 ]
 
@@ -3085,7 +3200,10 @@ BlElement >> outskirts: aBlOutskirts [
 
 { #category : #'children accessing' }
 BlElement >> owner [
-	<return: #BlElement>
+
+	self
+		deprecated: 'Use parent instead of current one'
+		transformWith: '`@receiver owner' -> '`@receiver parent'.
 
 	^ self parent
 ]
@@ -3110,7 +3228,8 @@ BlElement >> padding: aBlInsets [
 
 { #category : #accessing }
 BlElement >> parent [
-	<return: #BlElement or: nil>
+	"Answer an element or nil (if there is no parent)"
+
 	^ parent
 ]
 
@@ -3125,18 +3244,16 @@ BlElement >> parentBoundsToLocal: aBounds [
 	Note, that I do not return a new rectangle and instead mutate provided one,
 	so do not forget to send #asRectangle to given mutable rectangle in order to get
 	immutable one that can be safely stored as instance variable."
-	<return: #BlBounds>
 
-	self hasParent
-		ifTrue: [ self parent localBoundsToChildren: aBounds ].
+	self hasParent ifTrue: [ self parent localBoundsToChildren: aBounds ].
 
 	"then translate according to my position within the parent.
 	Note, that an element might have a position even if it does not have a parent"
 	aBounds translateBy: self position negated.
-	
+
 	"first apply inverted transformation if we have one"
 	transformation inverseTransformBounds: aBounds.
-	
+
 	^ aBounds
 ]
 
@@ -3162,6 +3279,18 @@ BlElement >> parentPointToLocal: aPoint [
 	aLocalPoint := aLocalPoint translateBy: self position negated.
 	aLocalPoint := self transformation inverseTransformPoint: aLocalPoint.
 	^ aLocalPoint
+]
+
+{ #category : #'layout anchors' }
+BlElement >> perimeterAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) perimeterAnchor
+]
+
+{ #category : #'layout anchors' }
+BlElement >> pointAnchor [ 
+
+	^ (self constraints anchors newExplicitReceiverWith: self) pointAnchor
 ]
 
 { #category : #'geometry position' }
@@ -3222,7 +3351,7 @@ BlElement >> position: aPosition extent: anExtent context: aBlElementBoundsUpdat
 			changePositionFrom: aPreviousPosition
 			to: aPosition
 			of: self.
-		isExtentChanged ifFalse: [ boundsCache invalidateBoundsInSpace ] ].
+		isExtentChanged ifFalse: [ boundsCache invalidateParentBounds ] ].
 
 	isExtentChanged ifFalse: [ ^ self ].
 	self bounds extent: anExtent.
@@ -3230,7 +3359,7 @@ BlElement >> position: aPosition extent: anExtent context: aBlElementBoundsUpdat
 		changeExtentFrom: aPreviousExtent
 		to: anExtent
 		of: self.
-	boundsCache invalidateBoundsInLocal
+	boundsCache invalidateLocalBounds
 ]
 
 { #category : #'geometry position' }
@@ -3265,12 +3394,6 @@ BlElement >> preventMouseEvents [
 	flags clearShouldHandleMouseEvents.
 ]
 
-{ #category : #'event handling' }
-BlElement >> preventMousePickOutsideEvent [
-
-	self userData at: #shouldHandleMousePickOutsideEvent put: false
-]
-
 { #category : #'children accessing' }
 BlElement >> previousSiblingDo: aBlock [
 	"Evaluate aBlock with the previous child in my parent before me if there is one"
@@ -3301,10 +3424,11 @@ BlElement >> previousSiblingSuchThat: aSelectionBlock do: aBlock [
 
 { #category : #printing }
 BlElement >> printOn: aStream [
+
 	aStream
 		nextPutAll: self class name;
 		nextPutAll: ' @ ';
-		store: self identityHash.
+		print: self identityHash.
 		
 	self elementId isNoId ifTrue: [ ^self ].
 
@@ -3342,15 +3466,6 @@ BlElement >> privateRequestingLayout: aBoolean [
 	aBoolean
 		ifTrue: [ flags addNeedsLayout ]
 		ifFalse: [ flags clearNeedsLayout ]
-]
-
-{ #category : #'api - bounds' }
-BlElement >> relocate: aPoint [
-	
-	self 
-		deprecated:  'Use position:' 
-		transformWith: '`@receiver relocate: `@point' -> '`@receiver position: `@point'.
-	self position: aPoint
 ]
 
 { #category : #'children add/remove' }
@@ -3409,16 +3524,6 @@ BlElement >> removeChildAt: anIndex [
 ]
 
 { #category : #'children add/remove' }
-BlElement >> removeChildNamed: aContainerName [
-
-	self 
-		deprecated:  'Use removeChildWithId: instead' 
-		transformWith: '`@receiver removeChildNamed: `@statements1' -> '`@receiver removeChildWithId: `@statements1'.
-
-	self removeChildWithId: aContainerName
-]
-
-{ #category : #'children add/remove' }
 BlElement >> removeChildWithId: aStringOrSymbol [
 
 	self
@@ -3462,6 +3567,7 @@ BlElement >> removeChildren: aListOfElements [
 	See `BlElement>>#removeChild:` for more info
 	aListOfElements must not be nil."
 	
+	aListOfElements ifEmpty: [ ^ self ].
 	aListOfElements do: [ :anElement | self onChildToBeRemoved: anElement ].
 	aListOfElements do: [ :anElement | anElement parent: nil ].
 	self children removeAll: aListOfElements.
@@ -3548,7 +3654,7 @@ BlElement >> requestFocus [
 	If I am not added to the scene graph mark me as focused in order to re-try focus
 	request as soon I am added to the scene graph"
 
-	self requestFocusDueTo: BlFocusUnknownReason uniqueInstance
+	self requestFocusDueToRemoval: false
 ]
 
 { #category : #'focus requesting' }
@@ -3556,11 +3662,11 @@ BlElement >> requestFocus: aChildElement [
 	"Propagate focus request up in the scene graph with an original
 	element that requested focus"
 
-	self requestFocus: aChildElement dueTo: BlFocusUnknownReason uniqueInstance
+	self requestFocus: aChildElement dueToRemoval: false
 ]
 
 { #category : #'focus requesting' }
-BlElement >> requestFocus: aChildElement dueTo: aFocusReason [
+BlElement >> requestFocus: aChildElement dueToRemoval: aBoolean [
 	"Propagate focus request up in the scene graph with an original
 	element that requested focus"
 
@@ -3569,22 +3675,21 @@ BlElement >> requestFocus: aChildElement dueTo: aFocusReason [
 		description: [ 'I must be attached to the scene graph' ].
 
 	(self hasParent and: [ self parent isAttachedToSceneGraph ])
-		ifTrue: [ self parent requestFocus: aChildElement dueTo: aFocusReason ]
-		ifFalse: [ self space requestFocusFor: aChildElement dueTo: aFocusReason ]
+		ifTrue: [ self parent requestFocus: aChildElement dueToRemoval: aBoolean ]
+		ifFalse: [ self space requestFocusFor: aChildElement dueToRemoval: aBoolean ]
 ]
 
 { #category : #'focus requesting' }
-BlElement >> requestFocusDueTo: aFocusReason [
+BlElement >> requestFocusDueToRemoval: aBoolean [
 	"Request a focus for this element.
 	If I am not added to the scene graph mark me as focused in order to re-try focus
 	request as soon I am added to the scene graph"
 
-	self isFocused
-		ifTrue: [ ^ self ].
+	self isFocused ifTrue: [ ^ self ].
 
 	self isAttachedToSceneGraph
-		ifTrue: [ self requestFocus: self dueTo: aFocusReason ]
-		ifFalse: [ self focused: true ]
+		ifTrue: [ self requestFocus: self dueToRemoval: aBoolean ]
+		ifFalse: [ self focusHolder focused: true ]
 ]
 
 { #category : #layout }
@@ -3641,9 +3746,21 @@ BlElement >> requestParentLayout [
 ]
 
 { #category : #'geometry bounds' }
+BlElement >> requestedExtent [
+	"Normally, one should wait for the layouting to measure myself exactly.
+	But, in case my extent (or my height or my width) is set with an #exact: send, it is possible
+	to get the exact extent|height|width. 
+	So requestExtent|height|width will works correctly only in this particular case.
+	The behavior in others cases may be impredictable or may raise an error.
+	"
+
+	^ self constraints requestedExtentIn: self
+]
+
+{ #category : #'geometry bounds' }
 BlElement >> requestedHeight [
 	" return the exact height. Use it only if you know what your are doing. 
-	see BlElement>>requestedSize comment"
+	see BlElement>>requestedExtent comment"
 
 	^ self constraints requestedHeightIn: self
 ]
@@ -3651,20 +3768,19 @@ BlElement >> requestedHeight [
 { #category : #'geometry bounds' }
 BlElement >> requestedSize [ 
 
-	"Normally, one shoud wait for the layouting to measure myself exactly.
-	But, in case my size (or my height or my width) is set with an #exact: send, it is possible
-	to get the exact size|height|width. 
-	So requestSize|height|width will works correctly only in this particular case.
-	The behavior in others cases may be impredictable or may raise an error.
-	"
+	self
+		deprecated: 'Use #requestedExtent instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver requestedSize' ->
+			'`@receiver requestedExtent'.
 
-	^ self constraints requestedSizeIn: self
+	^ self requestedExtent
 ]
 
 { #category : #'geometry bounds' }
 BlElement >> requestedWidth [ 
 	" return the exact width. Use it only if you know what your are doing. 
-	see BlElement>>requestedSize comment"
+	see BlElement>>requestedExtent comment"
 
 	^ self constraints requestedWidthIn: self
 ]
@@ -3672,6 +3788,12 @@ BlElement >> requestedWidth [
 { #category : #initialization }
 BlElement >> resetChildrenArray [
 	children := Bloc preferableChildrenDataStructure new
+]
+
+{ #category : #'layout anchors' }
+BlElement >> rightAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) rightAnchor
 ]
 
 { #category : #'api - children enumeration' }
@@ -3703,14 +3825,11 @@ BlElement >> shouldHandleMouseEvents [
 	^ flags hasShouldHandleMouseEvents
 ]
 
-{ #category : #'event handling' }
-BlElement >> shouldHandleMousePickOutsideEvent [
-
-	^ self userData at: #shouldHandleMousePickOutsideEvent ifAbsentPut: [ false ]
-]
-
 { #category : #'api - opening' }
 BlElement >> showSpace: aSpace [
+	
+	self deprecated: 'See https://github.com/pharo-graphics/Bloc/issues/698'.
+
 	self hasParent
 		ifTrue: [ self parent showSpace: aSpace ]
 		ifFalse: [
@@ -3730,24 +3849,26 @@ BlElement >> siblingsDo: aBlock [
 
 { #category : #'api - bounds' }
 BlElement >> size [
+
+	self
+		deprecated: 'Use #extent instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver size' ->
+			'`@receiver extent'.
+
 	^ self extent
 ]
 
 { #category : #'api - bounds' }
 BlElement >> size: aPoint [
-	<event: #BlElementExtentChangedEvent>
-	| aLayoutConstraints |
 
-	aLayoutConstraints := self constraints.
-	(aLayoutConstraints horizontal resizer isExact and: [ 
-		aLayoutConstraints horizontal resizer size = aPoint x 
-			and: [ aLayoutConstraints vertical resizer isExact
-				and: [ aLayoutConstraints vertical resizer size = aPoint y ] ] ])
-		ifTrue: [ ^ self ].
+	self
+		deprecated: 'Use #extent: instead. See: https://github.com/pharo-graphics/Bloc/issues/802'
+		transformWith:
+			'`@receiver size: `@arg' ->
+			'`@receiver extent: `@arg'.
 
-	self constraintsDo: [ :c |
-		c horizontal exact: aPoint x.
-		c vertical exact: aPoint y ]
+	self extent: aPoint
 ]
 
 { #category : #accessing }
@@ -3826,6 +3947,18 @@ BlElement >> taskQueue [
 	^ taskQueue
 ]
 
+{ #category : #'layout anchors' }
+BlElement >> topAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) topAnchor
+]
+
+{ #category : #'layout anchors' }
+BlElement >> topLeftAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) topLeftAnchor
+]
+
 { #category : #'children accessing' }
 BlElement >> topMostParent [
 	"Return a topmost parent in a scene graph.
@@ -3853,6 +3986,12 @@ BlElement >> topMostParentSuchThat: aConditionBlock ifFound: ifFoundBlock ifNone
 		ifNotNil: ifFoundBlock
 ]
 
+{ #category : #'layout anchors' }
+BlElement >> topRightAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) topRightAnchor
+]
+
 { #category : #transformations }
 BlElement >> transformation [
 	"Return an object that represents a description of my transformation.
@@ -3866,9 +4005,9 @@ BlElement >> transformation [
 { #category : #transformations }
 BlElement >> transformation: anElementTransformation [
 
-	transformation := anElementTransformation asCachedTransformation
-		                  boundingRectangle: self bounds inLocal asRectangle;
-		                  yourself.
+	transformation :=
+		anElementTransformation
+			asCachedTransformationIn: self boundsInLocal.
 
 	self constraints shouldAccountTransformation ifTrue: [ 
 		self requestParentLayout ].
@@ -3876,7 +4015,7 @@ BlElement >> transformation: anElementTransformation [
 	self layout isInfluencedByTransformation ifTrue: [ 
 		self requestLayout ].
 
-	self boundsCache invalidateBoundsInSpace.
+	boundsCache invalidateParentBounds.
 	self invalidate.
 
 	self onTransformationChanged
@@ -3884,7 +4023,8 @@ BlElement >> transformation: anElementTransformation [
 
 { #category : #'geometry bounds' }
 BlElement >> transformedBounds [
-	^ boundsCache transformedBounds
+
+	^ self transformedBounds: BlBounds new
 ]
 
 { #category : #'geometry bounds' }
@@ -3909,7 +4049,7 @@ BlElement >> updateTransformationBounds [
 	"Update the bounds of the cached transformation in order to recompute its matrix
 	since transformation origin depends on the element's bounds"
 
-	transformation boundingRectangle: self bounds inLocal asRectangle
+	transformation boundingRectangle: self boundsInLocal
 ]
 
 { #category : #accessing }
@@ -3918,6 +4058,12 @@ BlElement >> userData [
 	Be careful to limit the use of such facility and prefer clean instance variables when it is possible to define them."
 
 	^ userData ifNil: [ userData := IdentityDictionary new ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> verticalCenterAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) verticalCenterAnchor
 ]
 
 { #category : #accessing }
@@ -3949,7 +4095,9 @@ BlElement >> visibility: aVisibility [
 	"visibility does not change how *this* element is rendered,
 	instead it affects the rendering of the parent"
 	self hasParent
-		ifTrue: [ self parent invalidate ]
+		ifTrue: [ self parent invalidate ].
+	
+	self eventDispatcher dispatchVisibilityChanged 
 ]
 
 { #category : #'geometry bounds' }
@@ -3958,7 +4106,10 @@ BlElement >> visualBounds [
 	By default, visual bounds of `inside` outskits equal to geometry bounds since border
 	is never rendered outside of the element's geometry."
 
-	^ (self geometry strokedBounds: BlBounds new of: self) asRectangle
+	| bnds |
+	bnds := BlBounds new.
+	self computeVisualBoundsInto: bnds.
+	^ bnds
 ]
 
 { #category : #'event handling' }
@@ -3995,8 +4146,15 @@ BlElement >> whenLayoutedDo: aBlock [
 
 { #category : #'geometry hooks' }
 BlElement >> whenLayoutedDoOnce: aBlock [
+	"Evaluate block passed as argument after the layout applied.
 
-	self when: BlElementLayoutComputedEvent doOnce: [ :event | aBlock cull: event ].
+	As an example of use, imagine you need to get the actual extent of an element.
+	The extent is computed by the layout.
+	Thus, if one need to get the extent of an element one have to be sure that its layout applied."
+
+	^ self
+		addEventHandlerOn: BlElementLayoutComputedEvent
+		doOnce: aBlock
 ]
 
 { #category : #'api - bounds' }
@@ -4006,16 +4164,20 @@ BlElement >> width [
 
 { #category : #'api - bounds' }
 BlElement >> width: aNumber [
-	<event: #BlElementExtentChangedEvent>
-	| aLayoutConstraints |
 
+	| aLayoutConstraints |
 	aLayoutConstraints := self constraints.
 	(aLayoutConstraints horizontal resizer isExact and: [ 
 		aLayoutConstraints horizontal resizer size = aNumber ])
 		ifTrue: [ ^ self ].
 
-	self constraintsDo: [ :c |
-		c horizontal exact: aNumber ]
+	self constraintsDo: [ :c | c horizontal exact: aNumber ]
+]
+
+{ #category : #'layout anchors' }
+BlElement >> widthAnchor [
+
+	^ (self constraints anchors newExplicitReceiverWith: self) widthAnchor
 ]
 
 { #category : #'api - children enumeration' }
@@ -4048,7 +4210,7 @@ BlElement >> withAllChildrenAt: aPoint do: aBlock [
 
 	anyChildFound := false.
 	
-	self children sortedByElevationReversed do: [ :eachChildElement |
+	self children sortedByElevation reverseDo: [ :eachChildElement |
 		| aPointInChildCoordinates |
 		aPointInChildCoordinates := eachChildElement parentPointToLocal: aPoint.
 		
@@ -4076,14 +4238,37 @@ BlElement >> withAllChildrenBreadthFirst [
 
 { #category : #'api - children enumeration' }
 BlElement >> withAllChildrenBreadthFirstDo: aBlock [ 
+	" run the block for the receiver then for all children breadth first "
+
 	aBlock value: self.
 	self allChildrenBreadthFirstDo: aBlock
 ]
 
 { #category : #'api - children enumeration' }
+BlElement >> withAllChildrenBreadthFirstDo: aBlock while: aConditionBlock [
+	" run the block for the receiver then for all children breadth first while aConditionBlock value is true.
+	If aConditionBlock value is false, then the enumeration stops (the children are not enumerated) "
+
+	(aConditionBlock value: self) ifFalse: [ ^ self ].
+	aBlock value: self.
+	self allChildrenBreadthFirstDo: aBlock while: aConditionBlock
+]
+
+{ #category : #'api - children enumeration' }
 BlElement >> withAllChildrenDepthFirstDo: aBlock [
-	self childrenDo: [ :each | each allChildrenDepthFirstDo: aBlock ].
-	self childrenDo: aBlock.
+	" run the block for the receiver then for all children depth first  "
+
+	self allChildrenDepthFirstDo: aBlock.
+	aBlock value: self
+]
+
+{ #category : #'api - children enumeration' }
+BlElement >> withAllChildrenDepthFirstDo: aBlock while: aConditionBlock [
+	" run the block for the receiver then for all children depth first while aConditionBlock value is true.
+	If aConditionBlock value is false, then the enumeration stops (the children are not enumerated) "
+
+	self allChildrenDepthFirstDo: aBlock while: aConditionBlock.
+	(aConditionBlock value: self) ifFalse: [ ^ self ].
 	aBlock value: self
 ]
 
@@ -4127,7 +4312,7 @@ BlElement >> withAllLeafChildrenAt: aPoint do: aBlock [
 		
 	anyChildFound := false.
 	
-	self children sortedByElevationReversed do: [ :eachChildElement |
+	self children sortedByElevation reverseDo: [ :eachChildElement |
 		| aPointInChildCoordinates |
 		aPointInChildCoordinates := eachChildElement parentPointToLocal: aPoint.
 		
@@ -4167,6 +4352,13 @@ BlElement >> withAllParentsDo: aBlock [
 	
 	aBlock value: self.
 	self allParentsDo: aBlock
+]
+
+{ #category : #'children testing' }
+BlElement >> withAllParentsInclude: anElement [
+	"Return true if I have a given element in my parent chain, or if I am anElement."
+
+	^ anElement = self or: [ self allParentsInclude: anElement ]
 ]
 
 { #category : #'children accessing' }

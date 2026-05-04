@@ -21,5 +21,6 @@ BlElementLayoutComputedEvent class >> wantedIn: anObject [
 
 { #category : #sending }
 BlElementLayoutComputedEvent >> sendTo: anObject [
+
 	anObject elementLayoutComputedEvent: self
 ]

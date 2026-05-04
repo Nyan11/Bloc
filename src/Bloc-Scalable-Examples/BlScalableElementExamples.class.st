@@ -18,7 +18,7 @@ BlScalableElementExamples >> contentElement [
 BlScalableElementExamples >> contentElementLarger [
 
 	^ self contentElement
-		size: self contentExtentLarger;
+		extent: self contentExtentLarger;
 		yourself
 ]
 
@@ -36,7 +36,7 @@ BlScalableElementExamples >> contentElementMatchingParent [
 BlScalableElementExamples >> contentElementSmaller [
 
 	^ self contentElement
-		size: self contentExtentSmaller;
+		extent: self contentExtentSmaller;
 		yourself
 ]
 
@@ -117,10 +117,10 @@ BlScalableElementExamples >> exactContentSmallerInExactScalableFitAll [
 	self assert: aScalable extent equals: self scalableExtent.
 	self assert: aScalable position equals: 0@0.
 
-	self assert: aContent position equals: (100.0@ 50.0).
+	self assert: aContent position equals: 100.0 @ 50.0.
 	self assert: aContent extent equals: self contentExtentSmaller.
-	self assert: (aContent bounds transformed position closeTo: (-66.66666@ -50.0)).
-	self assert: (aContent bounds transformed extent closeTo: (533.333333@400.0)).
+	self assert: aContent bounds transformed position closeTo: -66.66666666666663 @ -50.0.
+	self assert: aContent bounds transformed extent closeTo: 533.3333333333333 @ 400.0.
 	
 	^ aScalable
 ]
@@ -153,7 +153,7 @@ BlScalableElementExamples >> matchParentContentInMatchParentScalableFitAll [
 
 	| aScalable aContent aContainer |
 	aContainer := BlElement new.
-	aContainer size: self scalableExtent.
+	aContainer extent: self scalableExtent.
 	
 	aScalable := self scalableElement.
 	aScalable constraintsDo: [ :c |
@@ -183,7 +183,7 @@ BlScalableElementExamples >> scalableElement [
 
 	| aScalableElement |
 	aScalableElement := BlScalableElement new.
-	aScalableElement size: self scalableExtent.
+	aScalableElement extent: self scalableExtent.
 	aScalableElement border: (BlBorder builder dashed width: 2; paint: Color gray; build).
 	
 	self assert: aScalableElement hasContentElement not.

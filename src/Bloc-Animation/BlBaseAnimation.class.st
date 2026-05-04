@@ -64,7 +64,7 @@ BlBaseAnimation >> atLeastOneLoopDone [
 { #category : #'api - configuration' }
 BlBaseAnimation >> beInfinite [
 
-	loops := Float infinity
+	loops := nil
 ]
 
 { #category : #'private - testing' }
@@ -158,15 +158,14 @@ BlBaseAnimation >> initialize [
 	
 	time := BlTime real.
 
-	self reset.
-	
+	self reset
 ]
 
 { #category : #testing }
 BlBaseAnimation >> isInfinite [
 	"Return whether this animation is infinite, i.e. has unlimited amount of loops."
 
-	^ loops isInfinite
+	^ loops isNil
 ]
 
 { #category : #testing }
@@ -207,7 +206,7 @@ BlBaseAnimation >> loopDoneTime [
 { #category : #'api - accessing' }
 BlBaseAnimation >> loops [
 	"Return how many times animation should be repeated.
-	If animation is infinite, return `Float infinity`."
+	If animation is infinite, return `nil`."
 
 	^ loops
 ]
@@ -363,8 +362,8 @@ BlBaseAnimation >> shouldStop [
 { #category : #'api - running' }
 BlBaseAnimation >> start [
 
-	isRunning ifTrue: [
-		self error: 'Animation can not be start multiple times without stop' ].
+	"Ignore if it's already started"
+	isRunning ifTrue: [ ^ self ].
 
 	self initStart
 ]
@@ -380,27 +379,31 @@ BlBaseAnimation >> startTime [
 { #category : #'api - running' }
 BlBaseAnimation >> step [
 
-	| actualElapsedTime |
+	| actualElapsedTime done |
 
 	self shouldStartNextLoop ifTrue: [ self initStart ].
 
 	actualElapsedTime := time now - self delayedStartTime.
 
-	"Time did not come for me to run because of delay"	
+	"Time did not come for me to run because of delay"
 	actualElapsedTime negative ifTrue: [ ^ self ].
 
-	actualElapsedTime >= self duration
+	done := actualElapsedTime >= self duration.
+
+	done
 		ifTrue: [
 			elapsedTime := self duration.
-			progress := 1.0 ]
+			progress := 1.0.
+			done := true ]
 		ifFalse: [
 			elapsedTime := actualElapsedTime.
-			progress := (elapsedTime / self duration) asFloat ].
+			progress := (elapsedTime / self duration) asFloat.
+			done := false ].
 
 	self doStep.
 	self onStep.
 
-	progress = 1.0 ifTrue: [ self onLoopDone ].
+	done ifTrue: [ self onLoopDone ].
 
 	"Multiple steps may have passed"
 	(self shouldStartNextLoop and: [
@@ -411,8 +414,8 @@ BlBaseAnimation >> step [
 { #category : #'api - running' }
 BlBaseAnimation >> stop [
 
-	isRunning ifFalse: [
-		self error: 'Animation is not running' ].
+	"Ignore if it's already stopped"
+	isRunning ifFalse: [ ^ self ].
 
 	isRunning := false.
 

@@ -8,10 +8,15 @@ Class {
 	#name : #BlMatrixDecomposition2D,
 	#superclass : #BlMatrixDecomposition,
 	#instVars : [
-		'translation',
-		'scale',
 		'angle',
-		'matrix'
+		'sx',
+		'sy',
+		'shx',
+		'shy',
+		'scaleX',
+		'scaleY',
+		'translationX',
+		'translationY'
 	],
 	#category : #'Bloc-Basic-Math'
 }
@@ -19,133 +24,197 @@ Class {
 { #category : #accessing }
 BlMatrixDecomposition2D >> angle [
 	"Return a decomposed rotation angle in degrees"
-	<return: #Number>
 
 	^ angle
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> angle: aNumber [
-	angle := aNumber
-]
+BlMatrixDecomposition2D >> angle: aNumberOfDegrees [
 
-{ #category : #converting }
-BlMatrixDecomposition2D >> asDictionary [
-	<return: #Dictionary>
-	^ { 
-		'Translation' -> self translation.
-		'Scale' -> self scale.
-		'Rotation angle (degrees)' -> self angle.
-		'Inner matrix' -> self matrix
-	} asOrderedDictionary
+	angle := aNumberOfDegrees
 ]
 
 { #category : #'matrix - mathematical functions' }
 BlMatrixDecomposition2D >> composition [
-	<return: #BlMatrix2D>
-	| composedMatrix |
-	
-	composedMatrix := BlMatrix2D new.
-	composedMatrix sx: (matrix at: 1 at: 1).
-	composedMatrix shy: (matrix at: 1 at: 2).
-	composedMatrix shx: (matrix at: 2 at: 1).
-	composedMatrix sy: (matrix at: 2 at: 2).
+
+	| aMatrix |
+	aMatrix := BlMatrix2D new.
+	aMatrix sx: sx.
+	aMatrix sy: sy.
+	aMatrix shx: shx.
+	aMatrix shy: shy.
 	
 	"Translate matrix"
-	composedMatrix x: (translation x * composedMatrix sx) + (translation y * composedMatrix shx).
-	composedMatrix y: (translation x * composedMatrix shy) + (translation y * composedMatrix sy).
+	aMatrix x: (translationX * aMatrix sx) + (translationY * aMatrix shx).
+	aMatrix y: (translationX * aMatrix shy) + (translationY * aMatrix sy).
 	
-	"rotate matrix"
-	composedMatrix := (BlMatrix2D rotation: angle degreesToRadians) multiplyBy: (composedMatrix).
+	"Rotate matrix"
+	aMatrix := (BlMatrix2D rotation: angle degreesToRadians) multiplyBy: aMatrix.
 
 	"Scale matrix."
-	composedMatrix sx: composedMatrix sx * scale x.
-	composedMatrix shy: composedMatrix shy * scale x.
-	composedMatrix shx: composedMatrix shx * scale y.
-	composedMatrix sy: composedMatrix sy * scale y.
+	aMatrix sx: aMatrix sx * scaleX.
+	aMatrix shy: aMatrix shy * scaleX.
+	aMatrix shx: aMatrix shx * scaleY.
+	aMatrix sy: aMatrix sy * scaleY.
 	
-	^ composedMatrix
+	^ aMatrix
 ]
 
 { #category : #'matrix - mathematical functions' }
 BlMatrixDecomposition2D >> interpolate: aFactor to: anotherDecomposition [
 	"Algorithm is based on https://drafts.csswg.org/css-transforms/#interpolation-of-decomposed-2d-matrix-values"
-	<return: #BlMatrixDecomposition2D>
-	| aScaleX aScaleY anAngle anOtherAngle aTranslation aScale aMatrix |
-	
-	aScaleX := self scale x.
-	aScaleY := self scale y.
-	anAngle := self angle.
-	anOtherAngle := anotherDecomposition angle.
 
-	((aScaleX < 0 and: [ anotherDecomposition scale y ])
-		or: [ aScaleY < 0 and: [ anotherDecomposition scale x < 0 ] ])
-			ifTrue: [
-				aScaleX := aScaleX negated.
-				aScaleY := aScaleY negated.
-				anAngle < 0
-					ifTrue: [ anAngle := anAngle + 180 ]
-					ifFalse: [ anAngle := anAngle - 180 ] ].
+	| aScaleX aScaleY anAngle anotherAngle |
+	aScaleX := scaleX.
+	aScaleY := scaleY.
+	anAngle := angle.
+	anotherAngle := anotherDecomposition angle.
+
+	((aScaleX < 0 and: [ anotherDecomposition scaleY < 0 ]) or:
+	[ aScaleY < 0 and: [ anotherDecomposition scaleX < 0 ] ])
+		ifTrue: [
+			aScaleX := aScaleX negated.
+			aScaleY := aScaleY negated.
+			anAngle := anAngle < 0
+				ifTrue: [ anAngle + 180 ]
+				ifFalse: [ anAngle - 180 ] ].
 	
 	"Don't rotate the long way around."
-	anAngle isZero
-		ifTrue: [ anAngle := 360 ].
-	anOtherAngle isZero
-		ifTrue: [ anOtherAngle := 360 ].
+	anAngle isZero ifTrue: [ anAngle := 360 ].
+	anotherAngle isZero ifTrue: [ anotherAngle := 360 ].
 
-	(anAngle - anOtherAngle) abs > 180
-		ifTrue: [ 
-			anAngle > anOtherAngle
-				ifTrue: [ anAngle := anAngle - 360 ]
-				ifFalse: [ anOtherAngle := anOtherAngle - 360 ] ].
+	(anAngle - anotherAngle) abs > 180 ifTrue: [ 
+		anAngle > anotherAngle
+			ifTrue: [ anAngle := anAngle - 360 ]
+			ifFalse: [ anotherAngle := anotherAngle - 360 ] ].
 	
 	"Interpolate all values."
-	aTranslation := self translation + ((anotherDecomposition translation - self translation) * aFactor).
-	aScale := self scale + ((anotherDecomposition scale - (BlVector x: aScaleX y: aScaleY)) * aFactor).
-	anAngle := anAngle + ((anOtherAngle - anAngle) * aFactor).
-	aMatrix := self matrix
-		with: anotherDecomposition matrix
-		collect: [ :aComponent :anOtherComponent | aComponent + ((anOtherComponent - aComponent) * aFactor) ].
-	
 	^ self class new
-		translation: aTranslation;
-		scale: aScale;
-		angle: anAngle;
-		matrix: aMatrix
+		translationX: translationX + ((anotherDecomposition translationX - translationX) * aFactor);
+		translationY: translationY + ((anotherDecomposition translationY - translationY) * aFactor);
+		scaleX: scaleX + ((anotherDecomposition scaleX - aScaleX) * aFactor);
+		scaleY: scaleY + ((anotherDecomposition scaleY - aScaleY) * aFactor);
+		angle: anAngle + ((anotherAngle - anAngle) * aFactor);
+		sx: sx + ((anotherDecomposition sx - sx) * aFactor);
+		sy: sy + ((anotherDecomposition sy - sy) * aFactor);
+		shx: shx + ((anotherDecomposition shx - shx) * aFactor);
+		shy: shy + ((anotherDecomposition shy - shy) * aFactor);
+		yourself
+]
+
+{ #category : #printing }
+BlMatrixDecomposition2D >> printOn: aStream [
+
+	super printOn: aStream.
+	aStream
+		nextPutAll: ' angle: ';
+		print: angle.
+	aStream
+		nextPutAll: ' scale: ';
+		print: scaleX @ scaleY.
+	aStream
+		nextPutAll: ' translation: ';
+		print: translationX @ translationY.
+	aStream
+		nextPutAll: ' s: ';
+		print: sx @ sy.
+	aStream
+		nextPutAll: ' sh: ';
+		print: shx @ shy
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> matrix [
-	<return: #Array2D>
+BlMatrixDecomposition2D >> scaleX [
 
-	^ matrix
+	^ scaleX
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> matrix: aMatrix [
-	matrix := aMatrix
+BlMatrixDecomposition2D >> scaleX: aNumber [
+
+	scaleX := aNumber
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> scale [
-	<return: #BlVector>
+BlMatrixDecomposition2D >> scaleY [
 
-	^ scale
+	^ scaleY
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> scale: aVector [
-	scale := aVector
+BlMatrixDecomposition2D >> scaleY: aNumber [
+
+	scaleY := aNumber
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> translation [
-	"Return the vector (BlVector) corresponding to the translation."
-	
-	^ translation
+BlMatrixDecomposition2D >> shx [
+
+	^ shx
 ]
 
 { #category : #accessing }
-BlMatrixDecomposition2D >> translation: aVector [
-	translation := aVector
+BlMatrixDecomposition2D >> shx: aNumber [
+
+	shx := aNumber
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> shy [
+
+	^ shy
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> shy: aNumber [
+
+	shy := aNumber
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> sx [
+
+	^ sx
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> sx: aNumber [
+
+	sx := aNumber
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> sy [
+
+	^ sy
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> sy: aNumber [
+
+	sy := aNumber
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> translationX [
+
+	^ translationX
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> translationX: aNumber [
+
+	translationX := aNumber
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> translationY [
+
+	^ translationY
+]
+
+{ #category : #accessing }
+BlMatrixDecomposition2D >> translationY: aNumber [
+
+	translationY := aNumber
 ]

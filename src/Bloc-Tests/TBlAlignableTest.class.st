@@ -12,85 +12,78 @@ Class {
 
 { #category : #running }
 TBlAlignableTest >> setUp [
+
 	super setUp.
 	
-	element := BlElementAlignableTest new.
-	element layout: BlLinearLayout new.
+	element := BlMockAlignableElement new
 ]
 
-{ #category : #running }
-TBlAlignableTest >> tearDown [
-	super tearDown.
-	
-	element := nil
-]
-
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignBottomCenter [
 
 	element alignBottomCenter.
-	self assert: element isAlignBottomCenter. 
+	self assert: element isAlignBottomCenter
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignBottomLeft [
 
 	element alignBottomLeft.
-	self assert: element isAlignBottomLeft.
+	self assert: element isAlignBottomLeft
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignBottomRight [
 
 	element alignBottomRight.
-	self assert: element isAlignBottomRight.
+	self assert: element isAlignBottomRight
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignCenter [
 
 	element alignCenter.
-	self assert: element isAlignCenter.
+	self assert: element isAlignCenter
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignCenterLeft [
 
 	element alignCenterLeft.
-	self assert: element isAlignCenterLeft.
+	self assert: element isAlignCenterLeft
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignCenterRight [
 
 	element alignCenterRight.
-	self assert: element isAlignCenterRight.
+	self assert: element isAlignCenterRight
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignNone [
 
 	element alignNone.
-	self assert: element isAlignNone.
+	self assert: element isAlignNone
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignTopCenter [
 
 	element alignTopCenter.
-	self assert: element isAlignTopCenter.
+	self assert: element isAlignTopCenter
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignTopLeft [
 
 	element alignTopLeft.
-	self assert: element isAlignTopLeft.
+	self assert: element isAlignTopLeft
 ]
 
-{ #category : #test }
+{ #category : #tests }
 TBlAlignableTest >> testAlignTopRight [
 
 	element alignTopRight.
-	self assert: element isAlignTopRight.
+	self assert: element isAlignTopRight
 ]

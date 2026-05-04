@@ -45,10 +45,10 @@ BlCompositeBackground class >> withAll: aCollectionOfBackground [
 BlCompositeBackground >> = anotherObject [
 
 	self == anotherObject ifTrue: [ ^ true ].
-	(anotherObject isKindOf: self class) ifFalse: [ ^ false ].
-
-	anotherObject backgrounds size = self backgrounds size ifFalse: [
-		^ false ].
+	anotherObject class = self class ifFalse: [ ^ false ].
+	anotherObject opacity = self opacity ifFalse: [ ^ false ].
+	anotherObject backgrounds size = self backgrounds size
+		ifFalse: [ ^ false ].
 	^ anotherObject backgrounds = self backgrounds
 ]
 

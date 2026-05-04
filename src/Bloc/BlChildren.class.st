@@ -35,15 +35,6 @@ BlChildren >> accountedByLayout [
 	^ BlChildrenAccountedByLayout on: self
 ]
 
-{ #category : #'children - accessing' }
-BlChildren >> all [
-	self 
-		deprecated: 'Use asArray instead'
-		on: 	'17 March 2018' 
-		in: 'Pharo-6.0-60539-'.
-	^ self asArray
-]
-
 { #category : #'children - enumerating' }
 BlChildren >> anySatisfy: aBlock [
 	"Evaluate aBlock with the elements of the receiver.
@@ -140,6 +131,10 @@ BlChildren >> detect: aBlock ifNone: exceptionBlock [
 { #category : #'children - enumerating' }
 BlChildren >> do: aBlock [
 	self subclassResponsibility
+]
+
+{ #category : #caching }
+BlChildren >> elevationChanged [
 ]
 
 { #category : #private }
@@ -348,15 +343,7 @@ BlChildren >> sortedByElevation [
 ]
 
 { #category : #'children - subsets' }
-BlChildren >> sortedByElevationReversed [
-	<return: #BlChildren>
-
-	^ BlChildrenSortedByElevationReversed on: self
-]
-
-{ #category : #'children - subsets' }
 BlChildren >> sortedByPerimeter [
-	<return: #BlChildren>
 
 	^ BlChildrenSortedByPerimeter on: self
 ]

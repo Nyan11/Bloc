@@ -14,11 +14,12 @@ Class {
 }
 
 { #category : #'instance creation' }
-BlElementCachedExplicitTransformation class >> forTransformation: aBlElementTransformation [
+BlElementCachedExplicitTransformation class >> forTransformation: aBlElementTransformation in: aRectangle [
 
 	^ self basicNew
-		  initializeWith: aBlElementTransformation;
-		  yourself
+		initializeWith: aBlElementTransformation;
+		boundingRectangle: aRectangle;
+		yourself
 ]
 
 { #category : #'api - converting' }
@@ -41,16 +42,6 @@ BlElementCachedExplicitTransformation >> boundingRectangle: aRectangle [
 ]
 
 { #category : #'private - accessing' }
-BlElementCachedExplicitTransformation >> bounds [
-
-	self
-		deprecated: 'Use #boundingRectangle instead'
-		transformWith: '`@receiver bounds' -> '`@receiver boundingRectangle'.
-
-	^ boundingRectangle
-]
-
-{ #category : #'private - accessing' }
 BlElementCachedExplicitTransformation >> elementTransformation [
 
 	^ elementTransformation
@@ -67,8 +58,7 @@ BlElementCachedExplicitTransformation >> ensureMatrix [
 BlElementCachedExplicitTransformation >> initializeWith: aBlElementTransformation [
 
 	self initialize.
-	
-	boundingRectangle := 0.0@0.0 extent: 0.0@0.0.
+
 	elementTransformation := aBlElementTransformation
 ]
 
@@ -134,7 +124,10 @@ BlElementCachedExplicitTransformation >> transformBounds: aBlBounds [
 	"Transform the given bounds according to my cached transformation.
 	(Local to global transformation.)"
 
-	^ self matrix transformBounds: aBlBounds
+	self matrix transformBounds: aBlBounds.
+
+	^ aBlBounds 
+	
 ]
 
 { #category : #'api - transformation' }
@@ -143,14 +136,4 @@ BlElementCachedExplicitTransformation >> transformPoint: aPoint [
 	(Local to global transformation.)"
 	
 	^ self matrix transformPoint: aPoint
-]
-
-{ #category : #'private - accessing' }
-BlElementCachedExplicitTransformation >> transformation [
-
-	self
-		deprecated: 'Use #elementTransformation instead'
-		transformWith: '`@receiver transformation' -> '`@receiver elementTransformation'.
-	
-	^ elementTransformation
 ]

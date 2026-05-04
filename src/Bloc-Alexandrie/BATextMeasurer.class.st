@@ -2,15 +2,22 @@ Class {
 	#name : #BATextMeasurer,
 	#superclass : #BlHostTextMeasurer,
 	#instVars : [
-		'lineAdvance'
+		'canvas'
 	],
 	#category : #'Bloc-Alexandrie-Text'
 }
 
 { #category : #accessing }
 BATextMeasurer >> canvas [
+	"Return the Alexandrie canvas"
 
-	^ self subclassResponsibility
+	^ canvas
+]
+
+{ #category : #accessing }
+BATextMeasurer >> canvas: aeCanvas [
+
+	canvas := aeCanvas
 ]
 
 { #category : #dispatch }

@@ -21,7 +21,6 @@ BlEmptyGeometry >> containsPoint: aPoint alreadyInGeometryBoundsOf: aBlElement [
 BlEmptyGeometry >> geometryBounds: aBlBounds of: aBlElement [
 	"Load my bounds in mutable rectangle.
 	@see #geometryBounds for more info"
-	<return: #BlBounds>
 	
 	^ aBlBounds
 		left: 0
@@ -44,11 +43,7 @@ BlEmptyGeometry >> hasJoins [
 
 { #category : #geometry }
 BlEmptyGeometry >> matchElement: anElement [
-	"Adapt me to match the size of a given element"
-]
-
-{ #category : #'api - cache' }
-BlEmptyGeometry >> releaseCache [
+	"Adapt me to match the extent of a given element"
 ]
 
 { #category : #'api - cache' }

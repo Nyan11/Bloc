@@ -1,14 +1,14 @@
 Class {
 	#name : #BlMouseProcessorEnterLeaveTest,
 	#superclass : #TestCase,
-	#category : #'Bloc-Examples-Event'
+	#category : #'Bloc-Examples-Event-Scripter'
 }
 
 { #category : #running }
 BlMouseProcessorEnterLeaveTest >> newScripterElement [
 
-	^ BlExampleEventsCountingElement new
-		  size: 100 @ 75;
+	^ BlEventCountingElement new
+		  extent: 100 @ 75;
 		  position: 50 @ 50;
 		  yourself
 ]

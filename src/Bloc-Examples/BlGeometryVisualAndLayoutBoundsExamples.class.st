@@ -157,8 +157,9 @@ BlGeometryVisualAndLayoutBoundsExamples >> emptyIconElement [
 
 	<sampleInstance>
 	^ BlDevElement new
-		  size: 8 @ 12;
-		  background: Color green muchDarker
+		  extent: 8 @ 12;
+		  background: Color green muchDarker;
+		  yourself
 ]
 
 { #category : #bounds }
@@ -171,6 +172,56 @@ BlGeometryVisualAndLayoutBoundsExamples >> fullyVisibleTriangle [
 	aContainer clipChildren: false.
 	aContainer position: 30 @ 30.
 	^ aContainer
+]
+
+{ #category : #geometries }
+BlGeometryVisualAndLayoutBoundsExamples >> histogram [
+	<sampleInstance>
+	<demo>
+	
+	| ramp orientations colors width height gap container |
+	ramp := (0 to: 1 by: 0.2).
+	orientations := #(beHorizontal beHorizontalInverted beVertical beVerticalInverted).
+	colors := Color wheel: orientations size.
+	width := 150.
+	height := 100.
+	gap := 10.
+
+	container := BlElement new.
+	container extent: gap + (orientations size * (width + gap)) @ (50 + height).
+	container layout: (BlLinearLayout new cellSpacing: gap; yourself).
+
+	orientations withIndexDo: [ :each :index |
+			| cell g |
+			cell := BlElement new.
+			cell clipChildren: false.
+			cell layout: BlLinearLayout vertical.
+			cell border: (BlBorder paint: Color black width: 0.5).
+			cell margin: (BlInsets vertical: gap).
+			cell constraintsDo: [:c |
+				c horizontal fitContent.
+				c vertical fitContent ].
+			
+			g := BlHistogramGeometry values: ramp.
+			g perform: each.
+
+			cell addChild: (BlElement new
+				border: (BlBorder paint: Color black width: 1);
+				width: width;
+				height: height;
+				background: (colors at: index);
+				geometry: g;
+				yourself).
+
+			cell addChild: (BlTextElement new
+				text: each asString asRopedText;
+				editorMeasurement;
+				constraintsDo: [:c | c linear horizontal alignCenter ];
+				yourself).
+
+			container addChild: cell ].
+
+	^ container
 ]
 
 { #category : #'debugging triangle and text' }
@@ -264,7 +315,7 @@ BlGeometryVisualAndLayoutBoundsExamples >> rectangleWithSmallerGeometry [
 	| aRectangleElement |
 	aRectangleElement := BlDevElement new.
 	aRectangleElement geometry: self rectanglePolygon.
-	aRectangleElement size: 200 @ 150.
+	aRectangleElement extent: 200 @ 150.
 	aRectangleElement background: (Color gray alpha: 0.2).
 	aRectangleElement border:
 		(BlBorder paint: (Color gray alpha: 0.5) width: 10).
@@ -308,6 +359,49 @@ BlGeometryVisualAndLayoutBoundsExamples >> rectangleWithSmallerGeometryOutside [
 	^ aRectangleElement
 ]
 
+{ #category : #geometries }
+BlGeometryVisualAndLayoutBoundsExamples >> sigmoid [
+	<sampleInstance>
+
+	| geometry |
+	geometry := BlSigmoidGeometry new from: 0 asPoint to: 100 asPoint; yourself.
+	geometry beVertical.
+
+	^ BlElement new
+		geometry: geometry;
+		border: (BlBorder paint: Color blue width: 3);
+		beOutskirtsCentered;
+		extent: 100 asPoint;
+		yourself
+]
+
+{ #category : #geometries }
+BlGeometryVisualAndLayoutBoundsExamples >> stadium [
+	<sampleInstance>
+	<demo>
+	
+	| extents gap container |
+	extents := { 200@100. 100@200. 100@100 }.
+	gap := 10.
+
+	container := BlElement new.
+	container extent: 600 @ 200.
+
+	container layout: (BlLinearLayout new cellSpacing: gap; yourself).
+
+	extents do: [ :each |
+		container addChild: (BlElement new
+			extent: each;
+			border: (BlBorder paint: Color black width: 2);
+			background: Color blue;
+			geometry: BlStadiumGeometry new;
+			addEventHandlerOn: BlMouseEnterEvent do: [ :evt | evt target opacity: 0.5 ];
+			addEventHandlerOn: BlMouseLeaveEvent do: [ :evt | evt target opacity: 1.0 ];
+			yourself) ].
+
+	^ container
+]
+
 { #category : #star }
 BlGeometryVisualAndLayoutBoundsExamples >> starPolygon [
 	"Star polygon"
@@ -334,7 +428,7 @@ BlGeometryVisualAndLayoutBoundsExamples >> starWithSmallerGeometry [
 	| aStarElement |
 	aStarElement := BlDevElement new.
 	aStarElement geometry: self starPolygon.
-	aStarElement size: 200 @ 200.
+	aStarElement extent: 200 @ 200.
 	aStarElement background: (Color gray alpha: 0.2).
 	aStarElement border:
 		(BlBorder paint: (Color gray alpha: 0.5) width: 10).
@@ -402,7 +496,7 @@ BlGeometryVisualAndLayoutBoundsExamples >> unclippedTriangle [
 	<sampleInstance>
 	| aContainer aPolygonElement |
 	aContainer := BlElement new.
-	aContainer size: 8 @ 11.
+	aContainer extent: 8 @ 11.
 	aContainer position: 50 @ 50.
 	aContainer clipChildren: false.
 	aContainer transformDo: [ :t |
@@ -413,8 +507,8 @@ BlGeometryVisualAndLayoutBoundsExamples >> unclippedTriangle [
 		(BlBorder paint: (Color green alpha: 0.4) width: 0.2).
 
 	aPolygonElement := BlElement new.
-	aPolygonElement size: 8 @ 11.
-	aPolygonElement geometry: (BlPolygon vertices: {
+	aPolygonElement extent: 8 @ 11.
+	aPolygonElement geometry: (BlPolygonGeometry vertices: {
 				 (0 @ 0).
 				 (8 @ 5.5).
 				 (0 @ 11) }).

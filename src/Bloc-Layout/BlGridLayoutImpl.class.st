@@ -120,16 +120,16 @@ BlGridLayoutImpl >> defaultMeasurer [
 
 { #category : #'private utilities' }
 BlGridLayoutImpl >> fill: anArray from: fromIndex to: toIndex with: aValue [
+
 	| aLength start end |
-	
 	aLength := anArray size.
 	start := fromIndex min: aLength.
 	end := toIndex min: aLength.
 	
-	start > end
-		ifTrue: [ self error: ('fromIndex({1}) > toIndex({2})' format: { fromIndex . toIndex }) ].
+	start > end ifTrue: [
+		self error: ('fromIndex({1}) > toIndex({2})' format: { fromIndex. toIndex }) ].
 	
-	anArray atAll: (start + 1 to: end) put: aValue
+	start + 1 to: end do: [:index | anArray at: index put: aValue ]
 ]
 
 { #category : #'private utilities' }
@@ -139,12 +139,13 @@ BlGridLayoutImpl >> fits: anArray from: fromIndex to: toIndex with: value [
 	Value 'fits' in array if it is less or equal to all elements
 	in array within specified range.
 	fromIndex must be greater than 0"
-	<return: #Boolean>
 
-	(toIndex > anArray size)
-		ifTrue: [ ^ false ].
+	(toIndex > anArray size) ifTrue: [ ^ false ].
 
-	^ (fromIndex to: toIndex - 1) allSatisfy: [ :anIndex | (anArray at: anIndex + 1) <= value ]
+	fromIndex to: toIndex - 1 do: [ :index |
+		(anArray at: index + 1) <= value ifFalse: [ ^ false ] ].
+
+	^ true
 ]
 
 { #category : #initialization }
@@ -187,10 +188,10 @@ BlGridLayoutImpl >> layout: anElement in: aRectangle context: aBlElementBoundsUp
 	targetWidth := aRectangle width.
 	targetHeight := aRectangle height.
 	
-	paddingLeft := anElement insets left.
-	paddingRight := anElement insets right.
-	paddingTop := anElement insets top.
-	paddingBottom := anElement insets bottom.
+	paddingLeft := anElement padding left.
+	paddingRight := anElement padding right.
+	paddingTop := anElement padding top.
+	paddingBottom := anElement padding bottom.
 	
 	horizontalAxis applyLayoutWithin: targetWidth - paddingLeft - paddingRight.
 	verticalAxis applyLayoutWithin: targetHeight - paddingTop - paddingBottom.
@@ -246,9 +247,15 @@ BlGridLayoutImpl >> layout: anElement in: aRectangle context: aBlElementBoundsUp
 		cy := paddingTop + locationBounds top + gravityOffsetY + alignmentOffsetY + topMargin.
 		
 		 (width ~= child measuredWidth or: [ height ~= child measuredHeight ])
-			ifTrue: [ child measure: (BlExtentMeasurementSpec exact: width @ height) ].
+			ifTrue: [
+				child measure:
+					(BlExtentMeasurementSpec
+						widthSpec: (BlMeasurementSpec exact: width asFloat)
+						heightSpec: (BlMeasurementSpec exact: height asFloat)) ].
 
-		child applyLayoutIn: (cx @ cy extent: width @ height) context: aBlElementBoundsUpdateContext ]
+		child
+			applyLayoutIn: (BlBounds left: cx top: cy width: width height: height)
+			context: aBlElementBoundsUpdateContext ]
 ]
 
 { #category : #measure }
@@ -268,8 +275,8 @@ BlGridLayoutImpl >> measure: anElement with: anExtentSpec [
 	self checkConsistency: anElement.
 	self invalidateValues.
 
-	hPadding := anElement insets width.
-	vPadding := anElement insets height.
+	hPadding := anElement padding width.
+	vPadding := anElement padding height.
 	
 	widthSpecSansPadding := self adjust: widthSpec by: hPadding negated.
 	heightSpecSansPadding := self adjust: heightSpec by: vPadding negated.
@@ -296,7 +303,8 @@ BlGridLayoutImpl >> measure: anElement with: anExtentSpec [
 	measuredWidth := (widthSansPadding + hPadding).
 	measuredHeight := (heightSansPadding + vPadding).
 
-	anElement measuredExtent: (anExtentSpec sizeFor: measuredWidth @ measuredHeight)
+	anElement measuredExtent:
+		(anExtentSpec extentForWidth: measuredWidth height: measuredHeight)
 ]
 
 { #category : #'private accessing' }
@@ -316,11 +324,13 @@ BlGridLayoutImpl >> rowCount: aNumber [
 
 { #category : #'private utilities' }
 BlGridLayoutImpl >> setGroup: child row: row span: rowSpan col: col span: colSpan [
-	| childConstraints |
 
+	| childConstraints |
 	childConstraints := child constraints grid.
-	childConstraints vertical specSpan: (BlGridLayoutInterval min: row max: row + rowSpan).
-	childConstraints horizontal specSpan: (BlGridLayoutInterval min: col max: col + colSpan)
+	childConstraints vertical specSpan:
+		(BlGridLayoutInterval min: row max: row + rowSpan).
+	childConstraints horizontal specSpan:
+		(BlGridLayoutInterval min: col max: col + colSpan)
 ]
 
 { #category : #private }

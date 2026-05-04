@@ -18,20 +18,20 @@ BlGeometryTest >> test3ElContainsPoint [
 
 	| g c1 c2 |
 	c1 := BlElement new
-		      size: 200 @ 100;
+		      extent: 200 @ 100;
 		      position: 100 @ 100;
 		      background: Color yellow;
 		      yourself.
 
 	c2 := BlElement new
-		      size: 400 @ 300;
+		      extent: 400 @ 300;
 		      position: 100 @ 100;
 		      background: Color red;
 		      addChild: c1;
 		      yourself.
 
 	g := BlElement new
-		     size: 700 @ 500;
+		     extent: 700 @ 500;
 		     position: 0 @ 0;
 		     background: Color blue;
 		     addChild: c2;
@@ -51,16 +51,16 @@ BlGeometryTest >> testElAnyBounds [
 
 	| g c1 c2 |
 	c1 := BlElement new
-		      size: 200 @ 100;
+		      extent: 200 @ 100;
 		      position: 100 @ 100;
 		      yourself.
 	c2 := BlElement new
-		      size: 400 @ 300;
+		      extent: 400 @ 300;
 		      position: 100 @ 100;
 		      addChild: c1;
 		      yourself.
 	g := BlElement new
-		     size: 700 @ 500;
+		     extent: 700 @ 500;
 		     position: 0 @ 0;
 		     addChild: c2;
 		     yourself.
@@ -115,7 +115,7 @@ BlGeometryTest >> testElLocalAndGlobalBoundsConvertion [
 
 	| g |
 	g := BlElement new
-		     size: 100 @ 100;
+		     extent: 100 @ 100;
 		     position: 10 @ 10;
 		     yourself.
 
@@ -124,14 +124,14 @@ BlGeometryTest >> testElLocalAndGlobalBoundsConvertion [
 	self assert: g position equals: 10 @ 10.
 	self assert: g geometryBounds equals: (0 @ 0 corner: 100 @ 100).
 	self
-		assert: g geometryBoundsInSpace
+		assert: g geometryBoundsInSpace asRectangle
 		equals: (10 @ 10 corner: 110 @ 110).
 
 	self
-		assert: (g globalBoundsToLocal:
-				 (BlBounds fromRectangle: (10 @ 10 corner: 110 @ 110)))
-				asRectangle
-		equals: g geometryBounds.
+		assert:
+			(g globalBoundsToLocal:
+				 (BlBounds origin: 10 @ 10 corner: 110 @ 110)) asRectangle
+		equals: g geometryBounds asRectangle.
 	"is the same as"
 	self
 		assert:
@@ -145,12 +145,12 @@ BlGeometryTest >> testElLocalAndGlobalPostionConvertion [
 
 	| g n |
 	n := BlElement new
-		     size: 100 @ 100;
+		     extent: 100 @ 100;
 		     position: 10 @ 10;
 		     yourself.
 
 	g := BlElement new
-		     size: 100 @ 100;
+		     extent: 100 @ 100;
 		     position: 10 @ 10;
 		     addChild: n;
 		     yourself.
@@ -169,11 +169,11 @@ BlGeometryTest >> testElTxBounds [
 
 	| g n |
 	n := BlElement new
-		     size: 100 @ 100;
+		     extent: 100 @ 100;
 		     position: 10 @ 10;
 		     yourself.
 	g := BlElement new
-		     size: 100 @ 100;
+		     extent: 100 @ 100;
 		     position: 10 @ 10;
 		     addChild: n;
 		     yourself.

@@ -98,13 +98,13 @@ BlGridLayoutSpec class >> start: aStart size: aSize alignment: anAlignment [
 
 { #category : #'instance creation' }
 BlGridLayoutSpec class >> start: aStart size: aSize alignment: anAlignment weight: aWeight [
-	"Return a new BlGridLayoutSpec isntance configured based on the arguments."
 
-	 ^ self basicNew
-		setAlignment: anAlignment
-		span: (BlGridLayoutInterval min: aStart max: aStart + aSize)
-		startDefined: aStart ~= UNDEFINED
-		weight: aWeight
+	^ self basicNew
+		  setAlignment: anAlignment
+		  span: (BlGridLayoutInterval min: aStart max: aStart + aSize)
+		  startDefined: aStart ~= UNDEFINED
+		  weight: aWeight;
+		  yourself
 ]
 
 { #category : #accessing }
@@ -200,6 +200,25 @@ BlGridLayoutSpec >> hash [
 	"Answer an integer value that is related to the identity of the receiver."
 
 	^ span hash bitXor: alignment hash
+]
+
+{ #category : #printing }
+BlGridLayoutSpec >> printOn: aStream [
+	"Generate a string representation of the receiver based on its instance variables."
+
+	super printOn: aStream.
+	aStream
+		nextPutAll: ' startDefined: ';
+		print: startDefined.
+	aStream
+		nextPutAll: ' span: ';
+		print: span.
+	aStream
+		nextPutAll: ' alignment: ';
+		print: alignment.
+	aStream
+		nextPutAll: ' weight: ';
+		print: weight
 ]
 
 { #category : #initialization }

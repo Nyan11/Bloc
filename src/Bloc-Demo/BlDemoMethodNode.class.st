@@ -1,14 +1,21 @@
+"
+I'm a demo node for a method.
+"
 Class {
 	#name : #BlDemoMethodNode,
 	#superclass : #BlDemoBasicNode,
-	#category : #'Bloc-Demo-Node'
+	#category : #'Bloc-Demo-DemoPresenterNodes'
 }
 
 { #category : #execution }
 BlDemoMethodNode >> execute [
-	
-	
-	^ item methodClass new perform: item selector
+
+	| methodClass instance |
+	methodClass := item methodClass.
+	instance := methodClass isMeta 
+		ifTrue: [ methodClass soleInstance ] 
+		ifFalse: [ methodClass new ].
+	^ instance perform: item selector
 ]
 
 { #category : #accessing }
@@ -20,6 +27,14 @@ BlDemoMethodNode >> icon [
 { #category : #accessing }
 BlDemoMethodNode >> name [ 
 	^ self selector
+]
+
+{ #category : #printing }
+BlDemoMethodNode >> printOn: aStream [
+
+	super printOn: aStream.
+	aStream space ; print: item 
+	
 ]
 
 { #category : #accessing }

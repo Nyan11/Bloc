@@ -18,7 +18,7 @@ BlSpaceExamplesMigratedTest >> newAnimatedElement [
 
 	^ BlElement new
 		  background: Color blue;
-		  size: 150 @ 150;
+		  extent: 150 @ 150;
 		  position: 100 @ 100;
 		  addAnimation: anAnimation;
 		  yourself
@@ -28,7 +28,7 @@ BlSpaceExamplesMigratedTest >> newAnimatedElement [
 BlSpaceExamplesMigratedTest >> newIconElement [
 
 	^ BlElement new
-		size: 16@16;
+		extent: 16@16;
 		background: (Color green alpha: 0.5);
 		geometry: BlCircleGeometry new;
 		yourself
@@ -101,7 +101,7 @@ BlSpaceExamplesMigratedTest >> testEmptySpace [
 	self assert: aSpace isResizable.
 	self assert: aSpace isBorderless not.
 	self assert: aSpace isFullscreen not.
-	self assert: aSpace focused not.
+	self assert: aSpace isFocused not.
 	self assert: aSpace hasHostSpace not.
 	self deny: aSpace hasDirtyElements.
 	self assert: aSpace hasLayoutError not.

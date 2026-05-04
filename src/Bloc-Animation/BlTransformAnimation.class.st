@@ -6,6 +6,9 @@ Transform animation can be absolute or relative.
  - #relative builds on existing element transformation
  - #absolute defines new element independent transformation
 
+`BlTransformAnimation` uses `BlElementAbsoluteTransformation` to manage the transformation matrix, even if each transformation uses `BlElementLocalTransformation` for its defintion.  This transformation works by updating its transformation matrix from the identity matrix to target matrix. This is done through interpolation computed at each animation step (fromMatrix interpolate: aNumber to: toMatrix). 
+
+This transformation doesn't use an origin point. Instead, It'll apply a translation, so that your shape still look like it's in the element bound. This translation is added to your transformation definition (boundingRectangle:)
 "
 Class {
 	#name : #BlTransformAnimation,
@@ -13,10 +16,10 @@ Class {
 	#traits : 'TBlTransformable',
 	#classTraits : 'TBlTransformable classTrait',
 	#instVars : [
-		'fromMatrix',
-		'toMatrix',
 		'isAbsolute',
-		'elementTransformation'
+		'elementTransformation',
+		'fromDecomposition',
+		'toDecomposition'
 	],
 	#category : #'Bloc-Animation-Animation'
 }
@@ -69,29 +72,25 @@ BlTransformAnimation >> initStart [
 	super initStart.
 
 	isAbsolute ifFalse: [
-		elementTransformation := BlElementCompositeTransformation new
-			                         add:
-				                         self target transformation
-					                         asElementTransformation;
-			                         add:
-				                         elementTransformation
-					                         asElementTransformation;
-			                         yourself ].
-	elementTransformation := elementTransformation asCachedTransformation.
+		elementTransformation :=
+			BlElementCompositeTransformation new
+				add: self target transformation asElementTransformation;
+				add: elementTransformation asElementTransformation;
+				yourself ].
 
 	"matrix depends on computed layout bounds, we should manually trigger layout recomputation"
-	
 	(self target space isNotNil and: [
 		self target space isLayoutRequested ]) ifTrue: [
 		self target space doLayout ].
 
-	elementTransformation boundingRectangle:
-		self target bounds inLocal asRectangle.
+	elementTransformation :=
+		elementTransformation asCachedTransformationIn: 
+			self target boundsInLocal asRectangle.
 
 	"Calculate matrix only on start of first loop"
-	fromMatrix ifNil: [
-		fromMatrix := self target transformation matrix copy.
-		toMatrix := elementTransformation matrix ]
+	fromDecomposition ifNil: [
+		fromDecomposition := self target transformation matrix decomposition.
+		toDecomposition := elementTransformation matrix decomposition ]
 ]
 
 { #category : #initialization }
@@ -125,5 +124,5 @@ BlTransformAnimation >> transformation: aBlElementTransformation [
 BlTransformAnimation >> valueForStep: aNumber [
 
 	^ BlElementAbsoluteTransformation matrix:
-		  (fromMatrix interpolate: aNumber to: toMatrix)
+		  (fromDecomposition interpolate: aNumber to: toDecomposition) composition
 ]

@@ -16,15 +16,33 @@ BlElement >> aeApplyClippingWithAllParentsOn: aCanvas [
 { #category : #'*Bloc-Alexandrie' }
 BlElement >> aeAsForm [
 
-	| invalidationBounds aCanvas |
-	self isLayoutRequested ifTrue: [ self forceLayout ].
+	| topMostBounds transformedGeometryBounds aCanvas matrix |
+	self isLayoutRequested ifTrue: [ self forceLayout ]. "We want to consider our border, effect, as well as children's."
+	topMostBounds := self topMostParent bounds asRectangle.
 
-	"We want to consider our border, effect, as well as children's."
-	invalidationBounds := self invalidationBoundsInSpace.
-	aCanvas := AeCanvas extent: invalidationBounds extent.
-	aCanvas pathTranslate: invalidationBounds origin negated.
-	self aeFullDrawOn: aCanvas.
-	^ aCanvas asForm
+	matrix := BlMatrix2D new.
+	self allParentsReverseDo: [ :e | matrix := e transformation matrix copy multiplyBy: matrix ].
+	
+	self transformation asElementTransformation class = BlElementAbsoluteTransformation 
+		ifFalse: [ matrix := self transformation matrix copy multiplyBy: matrix ].
+
+	transformedGeometryBounds := self geometryBounds copy.	
+	matrix transformBounds: transformedGeometryBounds.
+
+	self withAllParentsReverseDo: [ :e | transformedGeometryBounds translateBy: e position ].
+
+	aCanvas := AeCanvas extent: transformedGeometryBounds extent.
+	aCanvas privateAeCairoSurface deviceOffset: transformedGeometryBounds origin negated.
+	aCanvas clippingRectangle: topMostBounds.
+
+	
+	aCanvas restoreContextAfter: [ 
+		self allParentsReverseDo: [ :e | 
+			aCanvas pathTranslate: e position.
+			e transformation aeApplyTo: aCanvas. ].
+		self aeFullDrawOn: aCanvas ].
+	
+	^ aCanvas asForm 
 ]
 
 { #category : #'*Bloc-Alexandrie' }
@@ -126,28 +144,16 @@ BlElement >> aeDrawInSameLayerOn: aCanvas [
 { #category : #'*Bloc-Alexandrie' }
 BlElement >> aeDrawOn: aeCanvas [
 
-	self aeDrawOn: aeCanvas with: [
-
-		"My position is applied before my transformation matrix,
-		which may have an additional translation."
-		aeCanvas pathTranslate: self position.
-		self transformation aeApplyTo: aeCanvas.
-
-		self aeDrawIgnoringOpacityAndTransformationOn: aeCanvas ]
-]
-
-{ #category : #'*Bloc-Alexandrie' }
-BlElement >> aeDrawOn: aeCanvas with: aBlockClosure [
-	"Evaluate a block closure taking account my opacity.
-	The element opacity affects border and background, effects, and 
-	recursively to children elements.
-	When I have opaque opacity (1.0) I take the fastest branch, restoring
-	the Cairo context afterwards."
-
-	self opacity < 1.0
-		ifTrue: [ aeCanvas paintGroupWith: aBlockClosure alpha: self opacity ]
-		ifFalse: [ aeCanvas restoreContextAfter: aBlockClosure ]
-
+	(self invalidationBoundsInSpace intersects: aeCanvas clippingRectangle) ifFalse: [ ^self ].
+	boundsCache markLastDrawBounds.
+	
+	aeCanvas
+		restoreContextAfterPaintAlpha: self opacity
+		with: [ "My position is applied before my transformation matrix,
+			which may have an additional translation."
+			aeCanvas pathTranslate: self position.
+			self transformation aeApplyTo: aeCanvas.
+			self aeDrawIgnoringOpacityAndTransformationOn: aeCanvas ]
 ]
 
 { #category : #'*Bloc-Alexandrie' }

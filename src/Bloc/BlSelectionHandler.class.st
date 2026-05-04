@@ -26,7 +26,8 @@ BlSelectionHandler >> computeSelectionArea [
 
 { #category : #'dnd handlers' }
 BlSelectionHandler >> dragEndEvent: anEvent [	
-	anEvent consumed: true.
+
+	anEvent consume.
 		
 	origin := nil.
 	corner := nil.
@@ -36,12 +37,12 @@ BlSelectionHandler >> dragEndEvent: anEvent [
 { #category : #'dnd handlers' }
 BlSelectionHandler >> dragEvent: anEvent [	
 	"For selection we want to handle only those drag events that began exactly
-	on the elemen I attached to"
+	on the element I attached to"
 		
 	self hasOrigin
 		ifFalse: [ ^ self ].
 	
-	anEvent consumed: true.
+	anEvent consume.
 	
 	corner := anEvent position.	
 	self computeSelectionArea.
@@ -51,8 +52,8 @@ BlSelectionHandler >> dragEvent: anEvent [
 
 { #category : #'dnd handlers' }
 BlSelectionHandler >> dragStartEvent: anEvent [
-	anEvent consumed: true.
 
+	anEvent consume.
 	origin := anEvent position
 ]
 
@@ -90,20 +91,20 @@ BlSelectionHandler >> hasOrigin [
 
 { #category : #initialization }
 BlSelectionHandler >> initialize [
+
 	super initialize.
-	
+
 	area := BlBounds new.
 	selected := IdentityDictionary new
 ]
 
 { #category : #selection }
 BlSelectionHandler >> intersect: aChildElement in: aSelectionBounds ifNone: aNoneBlock [
-	"Return selection intersection bounds of a given element and provided
-	selection bounds in local child cordinates if intersection exists
+	"Return a `BlBounds` with the selection intersection bounds of a given element and provided
+	selection bounds in local child coordinates if intersection exists
 	or evaluate a none block otherwise.
 	Note: you should override me to modify selection area detection, for example
 	for the case of text selection intersection is not just plain intersection"
-	<return: #BlBounds>
 
 	^ aSelectionBounds
 		intersect: aChildElement boundsInLocal
@@ -137,8 +138,8 @@ BlSelectionHandler >> selectedChildren: anElement in: aBlBounds do: aBlock [
 
 { #category : #geometry }
 BlSelectionHandler >> selectionArea [
-	"Return bounds representing a selection area in global coordinates"
-	<return: #BlBounds>
+	"Return a `BlBounds` representing a selection area in global coordinates"
+
 	self
 		assert: [ origin isNotNil and: [ corner isNotNil ] ]
 		description: [ 'Selection origin and corner must be known' ].
@@ -187,7 +188,7 @@ BlSelectionHandler >> selectionChanged [
 { #category : #selection }
 BlSelectionHandler >> shouldSelect: aChildElement in: aSelectionBounds [
 	"Return true if a child element should be selected taking into account
-	provided selection area bounds given int local coordinates of a child element"
+	provided selection area bounds given in local coordinates of a child element"
 	<return: #Boolean>
 	
 	^ (self

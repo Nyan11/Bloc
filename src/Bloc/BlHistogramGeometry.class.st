@@ -1,11 +1,7 @@
 "
-# Histogram
+I represent a historgram-like geometry.
 
-I represent a class of historgram-like geometry.
-{{gtExample:BlHistogramExamples>>#default|codeExpanded=false|previewShow=#gtLiveFor:|previewExpanded=true|previewHeight=100}}
-
-See `BlHistogramExamples` for more examples
-
+I have an orientation and a collection of values between 0.0 and 1.0.
 "
 Class {
 	#name : #BlHistogramGeometry,
@@ -15,110 +11,130 @@ Class {
 		'orientation'
 	],
 	#classVars : [
-		'BottomToTop',
-		'LeftToRight',
-		'RightToLeft',
-		'TopToBottom'
+		'Horizontal',
+		'HorizontalInverted',
+		'Vertical',
+		'VerticalInverted'
 	],
 	#category : #'Bloc-Basic-Geometry'
 }
 
 { #category : #'class initialization' }
 BlHistogramGeometry class >> initialize [
-	LeftToRight := #leftToRight.
-	RightToLeft := #rightToLeft.
-	BottomToTop := #bottomToTop.
-	TopToBottom := #topToBottom
+
+	Vertical := #Vertical.
+	VerticalInverted := #VerticalInverted.
+	Horizontal := #Horizontal.
+	HorizontalInverted := #HorizontalInverted
 ]
 
 { #category : #accessing }
-BlHistogramGeometry >> beBottomToTop [
-	orientation := BottomToTop.
+BlHistogramGeometry class >> values: aCollection [
+
+	^ self new
+		values: aCollection;
+		yourself
+]
+
+{ #category : #accessing }
+BlHistogramGeometry >> beHorizontal [
+
+	orientation := Horizontal.
 	self releaseCache
 ]
 
 { #category : #accessing }
-BlHistogramGeometry >> beLeftToRight [
-	orientation := LeftToRight.
+BlHistogramGeometry >> beHorizontalInverted [
+
+	orientation := HorizontalInverted.
 	self releaseCache
 ]
 
 { #category : #accessing }
-BlHistogramGeometry >> beRightToLeft [
-	orientation := RightToLeft.
+BlHistogramGeometry >> beVertical [
+
+	orientation := Vertical.
 	self releaseCache
 ]
 
 { #category : #accessing }
-BlHistogramGeometry >> beTopToBottom [
-	orientation := TopToBottom.
+BlHistogramGeometry >> beVerticalInverted [
+
+	orientation := VerticalInverted.
 	self releaseCache
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> computeDelta [
-	(self isLeftToRight or: [ self isRightToLeft ])
-		ifTrue: [ ^ 0 @ (self extent y / self values size) asFloat ].
-	(self isTopToBottom or: [ self isBottomToTop ])
-		ifTrue: [ ^ (self extent x / self values size) asFloat @ 0 ].
-
-	^ 0@0
+{ #category : #'geometry testing' }
+BlHistogramGeometry >> containsPoint: aPoint alreadyInGeometryBoundsOf: aBlElement [
+	"Answer whether aPoint is contained by this geometry.
+	Assume aPoint is already inside the geometry bounds rectangle."
+	
+	^ BlPolygonHitTester doPolygonBy: self vertices include: aPoint
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> computeLengthVector [
-	self isLeftToRight
-		ifTrue: [ ^ 1@0 ].
-	self isRightToLeft
-		ifTrue: [ ^ -1@0 ].
-	self isTopToBottom
-		ifTrue: [ ^ 0@1 ].
-	self isBottomToTop
-		ifTrue: [ ^ 0@(-1) ].
+{ #category : #private }
+BlHistogramGeometry >> delta [
 
-	^ 0@0
+	(self isVertical or: [ self isVerticalInverted ]) ifTrue: [
+		^ 0 @ (self extent y / self values size) asFloat ].
+	
+	^ (self extent x / self values size) asFloat @ 0
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> computeOrigin [
-	self isLeftToRight
-		ifTrue: [ ^ 0@0 ].
-	self isRightToLeft
-		ifTrue: [ ^ self extent x @ 0 ].
-	self isTopToBottom
-		ifTrue: [ ^ 0@0 ].
-	self isBottomToTop
-		ifTrue: [ ^ 0 @ self extent y ].
+{ #category : #private }
+BlHistogramGeometry >> direction [
 
-	^ 0@0
+	self isVertical ifTrue: [ ^ 1.0 @ 0.0 ].
+	self isVerticalInverted ifTrue: [ ^ -1.0 @ 0.0 ].
+	self isHorizontalInverted ifTrue: [ ^ 0.0 @ 1.0 ].
+	^ 0.0 @ -1.0
+]
+
+{ #category : #testing }
+BlHistogramGeometry >> hasCaps [
+	"Answer whether my path has caps, i.e. if I include an open line."
+
+	^ false
+]
+
+{ #category : #testing }
+BlHistogramGeometry >> hasJoins [
+	"Answer whether I have joins, i.e. my path presents edges between a segment and another."
+
+	^ true
 ]
 
 { #category : #initialization }
 BlHistogramGeometry >> initialize [
+
 	super initialize.
 	
 	values := #(0.2 0.4 0.6 0.8 1.0 0.9 0.7 0.5 0.3 0.1).
-	orientation := BottomToTop
+	orientation := Horizontal
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> isBottomToTop [
-	^ orientation = BottomToTop
+{ #category : #testing }
+BlHistogramGeometry >> isHorizontal [
+
+	^ orientation = Horizontal
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> isLeftToRight [
-	^ orientation = LeftToRight
+{ #category : #testing }
+BlHistogramGeometry >> isHorizontalInverted [
+
+	^ orientation = HorizontalInverted
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> isRightToLeft [
-	^ orientation = RightToLeft
+{ #category : #testing }
+BlHistogramGeometry >> isVertical [
+
+	^ orientation = Vertical
 ]
 
-{ #category : #'private - geometry' }
-BlHistogramGeometry >> isTopToBottom [
-	^ orientation = TopToBottom
+{ #category : #testing }
+BlHistogramGeometry >> isVerticalInverted [
+
+	^ orientation = VerticalInverted
 ]
 
 { #category : #geometry }
@@ -128,13 +144,52 @@ BlHistogramGeometry >> matchExtent: aPoint [
 	extent := aPoint
 ]
 
+{ #category : #private }
+BlHistogramGeometry >> origin [
+
+	self isVertical ifTrue: [ ^ 0.0 @ 0.0 ].
+	self isVerticalInverted ifTrue: [ ^ self extent x asFloat @ 0.0 ].
+	self isHorizontalInverted ifTrue: [ ^ 0.0 @ 0.0 ].
+	^ 0.0 @ self extent y asFloat
+]
+
 { #category : #accessing }
 BlHistogramGeometry >> values [
+
 	^ values
 ]
 
 { #category : #accessing }
 BlHistogramGeometry >> values: aCollectionOfFloats [
+
 	values := aCollectionOfFloats.
 	self releaseCache
+]
+
+{ #category : #private }
+BlHistogramGeometry >> vertices [
+
+	^ pathCache geometryPath ifNil: [
+
+		| origin delta direction vertices |
+		origin := self origin.
+		delta := self delta.
+		direction := self direction.
+
+		vertices := Array streamContents: [ :stream |
+			stream nextPut: origin.
+
+			self values inject: origin into: [ :currentPoint :each |
+				| aNewY |
+				aNewY := currentPoint + delta.
+				stream
+					nextPut: currentPoint + (direction * each * self extent);
+					nextPut: aNewY + (direction * each * self extent).
+				aNewY ].
+
+			stream nextPut: origin + (delta normalized * self extent) ].
+
+		pathCache geometryPath: vertices.
+
+		vertices ]
 ]

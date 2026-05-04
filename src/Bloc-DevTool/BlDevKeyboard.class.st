@@ -15,6 +15,24 @@ Class {
 	#category : #'Bloc-DevTool-Tools'
 }
 
+{ #category : #examples }
+BlDevKeyboard class >> exampleScript [
+
+	<script>
+	
+	^ self sampleInstance openInSpace 
+]
+
+{ #category : #examples }
+BlDevKeyboard class >> sampleInstance [
+
+	<demo>
+	<sampleInstance>
+	
+	^ BlDevKeyboard new asScalableElement.
+	
+]
+
 { #category : #initialization }
 BlDevKeyboard >> addButton: anElement key: aKey [
 	keymap at: aKey put: anElement.
@@ -26,7 +44,7 @@ BlDevKeyboard >> initialize [
 	super initialize.
 	
 	self layout: BlFlowLayout new.
-	self size: self keyboardWidth @ self keyboardHeight.
+	self extent: self keyboardWidth @ self keyboardHeight.
 	self background: (Color gray alpha: 0.1).
 	
 	keymap := Dictionary new.
@@ -56,7 +74,7 @@ BlDevKeyboard >> initializeBottomRow [
 { #category : #initialization }
 BlDevKeyboard >> initializeEventListeners [
 	self
-		when: BlKeyDownEvent
+		addEventHandlerOn: BlKeyDownEvent
 		do: [ :anEvent | 
 			('down: ' , anEvent key asString) traceCr.
 			StringSignal emit: 'down: ' , anEvent key asString.
@@ -68,7 +86,7 @@ BlDevKeyboard >> initializeEventListeners [
 						show: 'Unknown: ' , anEvent key asString;
 						cr ] ].
 	self
-		when: BlKeyUpEvent
+		addEventHandlerOn: BlKeyUpEvent
 		do: [ :anEvent | 
 			('up ' , anEvent key asString) traceCr.
 			StringSignal emit: 'up: ' , anEvent key asString.
@@ -157,7 +175,7 @@ BlDevKeyboard >> keyboardWidth [
 { #category : #'instance creation' }
 BlDevKeyboard >> newButton: anExtent [
 	^ BlElement new
-		size: anExtent;
+		extent: anExtent;
 		geometry: (BlRoundedRectangleGeometry cornerRadius: 4);
 		border: (BlBorder paint: (Color gray alpha: 0.2) width: 1);
 		layout: (BlFrameLayout new);
